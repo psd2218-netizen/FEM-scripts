@@ -342,7 +342,7 @@ load_dict = {"x": 0, "y": 1, "z": 2, "t": 3, "ry": 4, "rz": 5}
 load_type = {"Local_Y", "Global_Y"}
 frame.apply_udl_vdl(node2, node3, -3, -1, "Global_Y")
 """
-frame.apply_udl_vdl(n1, n5, 10000, 10000, "Local_Y")
+frame.apply_ptload_ptmoment(n13, "ry", 100000)
 
 #Initiialise the post processor
 post_proc = postprocessor(frame)
