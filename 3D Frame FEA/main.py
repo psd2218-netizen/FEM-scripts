@@ -18,7 +18,7 @@ class material():
         self.moc = moc
     
     def Young_mod_val(self):
-        E_moc = {"Steel": 2*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
+        E_moc = {"Random": 8273708750, "Steel": 2*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
         Ee = E_moc[self.moc]
         return Ee
     
@@ -215,10 +215,44 @@ class Solver():
     def calc_reac(self):
         F_element = self.K_system @ self.U_global
         self.F_reactions = F_element - self.all_loads
+        
+        print("\n--- SUPPORT REACTIONS ---")
+        print(f"{'Node':<6} {'Fx (N)':<12} {'Fy (N)':<12} {'Fz (N)':<12} {'Mx (Nm)':<12} {'My (Nm)':<12} {'Mz (Nm)':<12}")
+        print("-" * 80)
+
+        for n in self.all_nodes:
+            node_is_supported = any(dof in self.fixed_dofs for dof in n.dofs)
+            
+            if node_is_supported:
+                fx = self.F_reactions[n.dofs[0]]
+                fy = self.F_reactions[n.dofs[1]]
+                fz = self.F_reactions[n.dofs[2]]
+                mx = self.F_reactions[n.dofs[3]]
+                my = self.F_reactions[n.dofs[4]]
+                mz = self.F_reactions[n.dofs[5]]
+                
+                print(f"{n.id:<6} {fx:<12.3f} {fy:<12.3f} {fz:<12.3f} {mx:<12.3f} {my:<12.3f} {mz:<12.3f}")
+    
+    def calc_axial_stress(self):
+        print("\n--- ELEMENT AXIAL STRESSES ---")
+        print(f"{'Element':<10} {'Start Node':<12} {'End Node':<10} {'Stress (Pa)':<15}")
+        print("-" * 50)
+
+        for idx, el in enumerate(self.all_elements):
+            # 1. Grab element properties
+            l, m, n, L = el.dircos_length_calc()
+            E = el.E
+            C_matrix = np.array([-l, -m, -n, l, m, n])
+            s_u = self.U_global[el.s_node.dofs[0:3]]
+            e_u = self.U_global[el.e_node.dofs[0:3]]
+            u_element = np.concatenate((s_u, e_u))
+            stress = (E / L) * np.dot(C_matrix, u_element)
+            print(f"El {idx+1:<7} Node {el.s_node.id:<7} Node {el.e_node.id:<7} {stress:<15.2f}")
     
     def von_mises(self):
         self.von_mises_backpack = []
         self.von_mises_backpack_with_el_ref = {}
+        self.calc_axial_stress()
         for el in self.all_elements:
             r = math.sqrt(el.A/math.pi) # As commented below in inputs, just assuming the section is circle and taking radius from specified area as I am lazy to add more sections now.
             s_n = el.s_node
@@ -321,70 +355,36 @@ class postprocessor():
 
 #Initialise the solver
 frame = Solver()
-
-A = 0.01         # Area (m^2) #For Von mises, we will need radius. For this version, as all the code is written and I dont want to spend too much time, I'll just use this A, assume it as a circle rod and calculate radius in the backend.
-                 # Remaining shapes shall be taken care of in the next version.   
+  
 Iy = 8e-6        # MOI Y (m^4)
 Iz = 8e-6        # MOI Z (m^4)
 G = 77e9         # Shear Modulus (Pa)
 J = 1.6e-5       # Polar MOI (m^4)
-moc = "Steel"
+moc = "Random"
 
-grid_size = 8
+n3 = node(3, 0, 0.9144, 1.88288)
+n2 = node(2, 0, 0.9144, 0)
+n1 = node(1, 1.88288, 0, 0)
+n4 = node(4, 0, 0, -1.2192)
 
-# --- 1. Declare the nodes dynamically ---
-node_id = 1
-for z in range(grid_size):
-    for x in range(grid_size):
-        n = node(node_id, x, 0, z)
-        frame.add_node(n)
-        node_id += 1
+frame.add_node(n1)
+frame.add_node(n2)
+frame.add_node(n3)
+frame.add_node(n4)
 
-# Helper function to easily grab any node
-def get_node(r, c):
-    return frame.all_nodes[r * grid_size + c]
+#node_conn((s_node, e_node, moc, area, MOI, I, J, G))
 
-# --- 2. Build the connectivity ---
-node_conn_list = []
-for r in range(grid_size):
-    for c in range(grid_size):
-        current_node = get_node(r, c)
-
-        # Look Right
-        if c < grid_size - 1:
-            right_node = get_node(r, c + 1)
-            node_conn_list.append((current_node, right_node, moc, A, Iy, Iz, J, G))
-
-        # Look Down
-        if r < grid_size - 1:
-            bottom_node = get_node(r + 1, c)
-            node_conn_list.append((current_node, bottom_node, moc, A, Iy, Iz, J, G))
-            
-        # Look Diagonal
-        if c < grid_size - 1 and r < grid_size - 1:
-            diag_node = get_node(r + 1, c + 1)
-            node_conn_list.append((current_node, diag_node, moc, A, Iy, Iz, J, G))
-
-node_conn = tuple(node_conn_list)
+node_conn = ((n1, n2, "Random", 0.0001948383, Iy, Iz, J, G),
+             (n1, n3, "Random", 0.0004703216, Iy, Iz, J, G),
+             (n1, n4, "Random", 0.0001206449, Iy, Iz, J, G))
 frame.add_elements()
 
-# --- 3. Add Supports (Just the 4 extreme corners) ---
-frame.add_support(get_node(0, 0), "Fixed")
-frame.add_support(get_node(0, grid_size - 1), "Fixed")
-frame.add_support(get_node(grid_size - 1, 0), "Fixed")
-frame.add_support(get_node(grid_size - 1, grid_size - 1), "Fixed")
+frame.add_support(n2, "Pin")
+frame.add_support(n3, "Pin")
+frame.add_support(n4, "Pin")
+frame.add_support(n1, "Roller")
 
-# --- 4. Add Loads (The Counter-Rotating Pure Torque) ---
-center = grid_size // 2
+frame.apply_ptload_ptmoment(n1, "z", -4448.2)
 
-# Push UP on the Top-Left and Bottom-Right of the center cluster
-frame.apply_ptload_ptmoment(get_node(center - 1, center - 1), "y", 500000)
-frame.apply_ptload_ptmoment(get_node(center, center), "y", 500000)
-
-# Pull DOWN on the Top-Right and Bottom-Left of the center cluster
-frame.apply_ptload_ptmoment(get_node(center - 1, center), "y", -500000)
-frame.apply_ptload_ptmoment(get_node(center, center - 1), "y", -500000)
-
-# --- 5. Post Process ---
 post_proc = postprocessor(frame)
 post_proc.plot_3d()
