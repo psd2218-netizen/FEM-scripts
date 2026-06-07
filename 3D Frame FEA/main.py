@@ -18,7 +18,7 @@ class material():
         self.moc = moc
     
     def Young_mod_val(self):
-        E_moc = {"Random": 8273708750, "Steel": 2*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
+        E_moc = {"Random": 8273708750, "Steel": 2.1*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
         Ee = E_moc[self.moc]
         return Ee
     
@@ -122,7 +122,8 @@ class Solver():
         type = support_type
         support_types = {"Fixed": (1, 1, 1, 1, 1, 1), 
                  "Roller": (0, 1, 0, 0, 0, 0), 
-                 "Pin": (1, 1, 1, 0, 0, 0)
+                 "Pin": (1, 1, 1, 0, 0, 0),
+                 "Random": (0, 1, 1, 0, 0, 0)
                  }
         applicable_BC_node_dofs = BC_node.dofs
         for i in range (6):
@@ -239,7 +240,6 @@ class Solver():
         print("-" * 50)
 
         for idx, el in enumerate(self.all_elements):
-            # 1. Grab element properties
             l, m, n, L = el.dircos_length_calc()
             E = el.E
             C_matrix = np.array([-l, -m, -n, l, m, n])
@@ -296,7 +296,6 @@ class postprocessor():
         for s in all_von_mises:
             eq_s = s[2]
             self.von_mises_list.append(eq_s)
-        vms_range = max(self.von_mises_list) - min(self.von_mises_list)
         von_mises_backpack_with_el_ref = self.model.von_mises_backpack_with_el_ref
 
         for el in self.model.all_elements:
@@ -353,38 +352,39 @@ class postprocessor():
         
         plt.show()
 
-#Initialise the solver
 frame = Solver()
   
-Iy = 8e-6        # MOI Y (m^4)
-Iz = 8e-6        # MOI Z (m^4)
-G = 77e9         # Shear Modulus (Pa)
+Iy = 8e-6         # MOI Y (m^4)
+Iz = 8e-6         # MOI Z (m^4)
+G = 77e9          # Shear Modulus (Pa)
 J = 1.6e-5       # Polar MOI (m^4)
-moc = "Random"
+moc = "Steel"
 
-n3 = node(3, 0, 0.9144, 1.88288)
-n2 = node(2, 0, 0.9144, 0)
-n1 = node(1, 1.88288, 0, 0)
-n4 = node(4, 0, 0, -1.2192)
+n2 = node(2, 0, 0, 0)
+n1 = node(1, 1.524, 0, 0)
 
 frame.add_node(n1)
 frame.add_node(n2)
-frame.add_node(n3)
-frame.add_node(n4)
 
 #node_conn((s_node, e_node, moc, area, MOI, I, J, G))
 
-node_conn = ((n1, n2, "Random", 0.0001948383, Iy, Iz, J, G),
-             (n1, n3, "Random", 0.0004703216, Iy, Iz, J, G),
-             (n1, n4, "Random", 0.0001206449, Iy, Iz, J, G))
+node_conn = [(n1, n2, moc, 1, Iy, Iz, J, G)]
 frame.add_elements()
 
-frame.add_support(n2, "Pin")
-frame.add_support(n3, "Pin")
-frame.add_support(n4, "Pin")
-frame.add_support(n1, "Roller")
+'''
+support_types = {"Fixed": (1, 1, 1, 1, 1, 1), 
+                 "Roller": (0, 1, 0, 0, 0, 0), 
+                 "Pin": (1, 1, 1, 0, 0, 0),
+                 "Random": (0, 1, 1, 1, 1, 1)}
 
-frame.apply_ptload_ptmoment(n1, "z", -4448.2)
+UDL/VDL Load dict
+load_dic = {"Global X": 0, "Global Y": 1, "Global Z": 2}
+'''
+
+frame.add_support(n2, "Fixed")
+
+frame.apply_udl_vdl(n1, n2, 0, -7500, "Global Y")
+frame.apply_ptload_ptmoment(n1, "x", 5000)
 
 post_proc = postprocessor(frame)
 post_proc.plot_3d()
