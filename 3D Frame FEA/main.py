@@ -21,6 +21,11 @@ class material():
         E_moc = {"Steel": 2*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
         Ee = E_moc[self.moc]
         return Ee
+    
+    def yield_stress(self):
+        ys_moc = {"Steel": 250*pow(10,6) , "Aluminium": 25*pow(10, 6) , "Wood": 20*pow(10, 6)}
+        Ys = ys_moc[self.moc]
+        return Ys
 
 class element():
     def __init__(self, s_node, e_node, moc, area, Iy, Iz, G, J):
@@ -97,7 +102,8 @@ class Solver():
         self.all_nodes = []
         self.fixed_dofs = []
         self.plot_data_backpack = []
-        self.graph_scaling = 1000
+        self.von_mises_backpack = []
+        self.graph_scaling = 100
     
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
@@ -209,15 +215,42 @@ class Solver():
     def calc_reac(self):
         F_element = self.K_system @ self.U_global
         self.F_reactions = F_element - self.all_loads
+    
+    def von_mises(self):
+        self.von_mises_backpack = []
+        self.von_mises_backpack_with_el_ref = {}
+        for el in self.all_elements:
+            r = math.sqrt(el.A/math.pi) # As commented below in inputs, just assuming the section is circle and taking radius from specified area as I am lazy to add more sections now.
+            s_n = el.s_node
+            e_n = el.e_node
+            dofs = s_n.dofs + e_n.dofs
+            U_global_el = self.U_global[dofs]
+            T = el.transformation_matrix()
+            u_local = T @ U_global_el
+            k = el.local_stiffness_matrix()
+            f_el = k @ u_local
+            fax_sn = f_el[0]/(el.A)
+            fbm_sn = (abs(f_el[4]) + abs(f_el[5]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI
+            ftor_sn = f_el[3]*r/el.J
+            fax_en = f_el[6]/(el.A)
+            fbm_en = (abs(f_el[10]) + abs(f_el[11]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI
+            ftor_en = f_el[9]*r/el.J
+            f_von_mises_sn = math.sqrt((fax_sn + fbm_sn)**2 + 3*(ftor_sn**2))
+            f_von_mises_en = math.sqrt((fax_en + fbm_en)**2 + 3*(ftor_en**2))
+            f_von_mises = max(f_von_mises_en, f_von_mises_sn)
+            self.von_mises_backpack.append((s_n, e_n, f_von_mises))
+            self.von_mises_backpack_with_el_ref[el] = (s_n, e_n, f_von_mises)
 
 class postprocessor():
     def __init__(self, solved_model):
         self.model = solved_model
         self.scale = self.model.graph_scaling
+        self.von_mises_list = []
     
     def plot_3d(self):
         self.model.displ_calc()
         self.model.calc_reac()
+        self.model.von_mises()
 
         fig = plt.figure(figsize=(10, 8))
         ax = fig.add_subplot(111, projection='3d')
@@ -225,6 +258,12 @@ class postprocessor():
         scale = self.scale
         
         all_x, all_y, all_z = [], [], []
+        all_von_mises = self.model.von_mises_backpack
+        for s in all_von_mises:
+            eq_s = s[2]
+            self.von_mises_list.append(eq_s)
+        vms_range = max(self.von_mises_list) - min(self.von_mises_list)
+        von_mises_backpack_with_el_ref = self.model.von_mises_backpack_with_el_ref
 
         for el in self.model.all_elements:
             x_orig = [el.s_node.x, el.e_node.x]
@@ -241,8 +280,18 @@ class postprocessor():
             x_def = [el.s_node.x + ux1, el.e_node.x + ux2]
             y_def = [el.s_node.y + uy1, el.e_node.y + uy2]
             z_def = [el.s_node.z + uz1, el.e_node.z + uz2]
+            
+            vms_el = von_mises_backpack_with_el_ref[el][2]
 
-            ax.plot(x_def, z_def, y_def, color='blue', linewidth=2)
+            yield_stress = 250e6  #I know this is a bad way to do it, but hey, works for the time being for steel.
+
+            color_val = vms_el / yield_stress
+
+            color_val = max(0.0, min(1.0, color_val))
+
+            color = (color_val, 0, 1 - color_val)
+
+            ax.plot(x_def, z_def, y_def, color= color, linewidth=2)
             
             all_x.extend(x_def)
             all_y.extend(y_def) 
@@ -273,95 +322,69 @@ class postprocessor():
 #Initialise the solver
 frame = Solver()
 
-A = 0.01         # Area (m^2)
+A = 0.01         # Area (m^2) #For Von mises, we will need radius. For this version, as all the code is written and I dont want to spend too much time, I'll just use this A, assume it as a circle rod and calculate radius in the backend.
+                 # Remaining shapes shall be taken care of in the next version.   
 Iy = 8e-6        # MOI Y (m^4)
 Iz = 8e-6        # MOI Z (m^4)
 G = 77e9         # Shear Modulus (Pa)
 J = 1.6e-5       # Polar MOI (m^4)
 moc = "Steel"
 
-n1 = node(1, 0, 0, 0)
-n2 = node(2, 1, 0, 0)
-n3 = node(3, 0, 0, 1)
-n4 = node(4, 1, 0, 1)
+grid_size = 8
 
-n5 = node(5, 0, 1, 0)
-n6 = node(6, 1, 1, 0)
-n7 = node(7, 0, 1, 1)
-n8 = node(8, 1, 1, 1)
+# --- 1. Declare the nodes dynamically ---
+node_id = 1
+for z in range(grid_size):
+    for x in range(grid_size):
+        n = node(node_id, x, 0, z)
+        frame.add_node(n)
+        node_id += 1
 
-n9 = node(9, 0, 2, 0)
-n10 = node(10, 1, 2, 0)
-n11 = node(11, 0, 2, 1)
-n12 = node(12, 1, 2, 1)
+# Helper function to easily grab any node
+def get_node(r, c):
+    return frame.all_nodes[r * grid_size + c]
 
-n13 = node(13, 0.5, 3, 0.5)
+# --- 2. Build the connectivity ---
+node_conn_list = []
+for r in range(grid_size):
+    for c in range(grid_size):
+        current_node = get_node(r, c)
 
-frame.add_node(n1)
-frame.add_node(n2)
-frame.add_node(n3)
-frame.add_node(n4)
-frame.add_node(n5)
-frame.add_node(n6)
-frame.add_node(n7)
-frame.add_node(n8)
-frame.add_node(n9)
-frame.add_node(n10)
-frame.add_node(n11)
-frame.add_node(n12)
-frame.add_node(n13)
+        # Look Right
+        if c < grid_size - 1:
+            right_node = get_node(r, c + 1)
+            node_conn_list.append((current_node, right_node, moc, A, Iy, Iz, J, G))
 
-node_conn = [(n1, n5, moc, A, Iy, Iz, J, G), 
-             (n2, n6, moc, A, Iy, Iz, J, G), 
-             (n3, n7, moc, A, Iy, Iz, J, G), 
-             (n4, n8, moc, A, Iy, Iz, J, G), 
-             (n5, n9, moc, A, Iy, Iz, J, G), 
-             (n6, n10, moc, A, Iy, Iz, J, G), 
-             (n7, n11, moc, A, Iy, Iz, J, G), 
-             (n8, n12, moc, A, Iy, Iz, J, G), 
-             (n5, n6, moc, A, Iy, Iz, J, G), 
-             (n6, n8, moc, A, Iy, Iz, J, G), 
-             (n7, n8, moc, A, Iy, Iz, J, G), 
-             (n7, n5, moc, A, Iy, Iz, J, G), 
-             (n9, n10, moc, A, Iy, Iz, J, G), 
-             (n10, n12, moc, A, Iy, Iz, J, G), 
-             (n12, n11, moc, A, Iy, Iz, J, G), 
-             (n11, n9, moc, A, Iy, Iz, J, G), 
-             (n9, n13, moc, A, Iy, Iz, J, G), 
-             (n10, n13, moc, A, Iy, Iz, J, G), 
-             (n11, n13, moc, A, Iy, Iz, J, G), 
-             (n12, n13, moc, A, Iy, Iz, J, G),]
+        # Look Down
+        if r < grid_size - 1:
+            bottom_node = get_node(r + 1, c)
+            node_conn_list.append((current_node, bottom_node, moc, A, Iy, Iz, J, G))
+            
+        # Look Diagonal
+        if c < grid_size - 1 and r < grid_size - 1:
+            diag_node = get_node(r + 1, c + 1)
+            node_conn_list.append((current_node, diag_node, moc, A, Iy, Iz, J, G))
 
+node_conn = tuple(node_conn_list)
 frame.add_elements()
 
-#Add supports
-"""
-support_types = {"Fixed": (1, 1, 1, 1, 1, 1), 
-                 "Roller": (0, 1, 0, 0, 0, 0), 
-                 "Pin": (1, 1, 1, 0, 0, 0)}
+# --- 3. Add Supports (Just the 4 extreme corners) ---
+frame.add_support(get_node(0, 0), "Fixed")
+frame.add_support(get_node(0, grid_size - 1), "Fixed")
+frame.add_support(get_node(grid_size - 1, 0), "Fixed")
+frame.add_support(get_node(grid_size - 1, grid_size - 1), "Fixed")
 
-"""
-frame.add_support(n1, "Pin")
-frame.add_support(n2, "Pin")
-frame.add_support(n3, "Pin")
-frame.add_support(n4, "Pin")
+# --- 4. Add Loads (The Counter-Rotating Pure Torque) ---
+center = grid_size // 2
 
-#Add Loads
-"""
-load_dict = {"x": 0, "y": 1, "z": 2, "t": 3, "ry": 4, "rz": 5}
-load_type = {"Local_Y", "Global_Y"}
-frame.apply_udl_vdl(node2, node3, -3, -1, "Global_Y")
-"""
+# Push UP on the Top-Left and Bottom-Right of the center cluster
+frame.apply_ptload_ptmoment(get_node(center - 1, center - 1), "y", 500000)
+frame.apply_ptload_ptmoment(get_node(center, center), "y", 500000)
 
-frame.apply_udl_vdl(n1, n5, 1000, 1000, "Global X")
-frame.apply_udl_vdl(n2, n6, 1000, 1000, "Global X")
-frame.apply_udl_vdl(n5, n9, 1000, 1500, "Global X")
-frame.apply_udl_vdl(n6, n10, 1000, 1500, "Global X")
-frame.apply_udl_vdl(n9, n13, 1500, 2000, "Global X")
-frame.apply_udl_vdl(n10, n13, 1500, 2000, "Global X")
+# Pull DOWN on the Top-Right and Bottom-Left of the center cluster
+frame.apply_ptload_ptmoment(get_node(center - 1, center), "y", -500000)
+frame.apply_ptload_ptmoment(get_node(center, center - 1), "y", -500000)
 
-#Initiialise the post processor
+# --- 5. Post Process ---
 post_proc = postprocessor(frame)
-
-#Plot the images
 post_proc.plot_3d()
