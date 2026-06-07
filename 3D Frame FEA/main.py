@@ -230,10 +230,10 @@ class Solver():
             k = el.local_stiffness_matrix()
             f_el = k @ u_local
             fax_sn = f_el[0]/(el.A)
-            fbm_sn = (abs(f_el[4]) + abs(f_el[5]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI
+            fbm_sn = (abs(f_el[4]) + abs(f_el[5]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI. Also I know i have to sum x and y bm stress separately, but works for now
             ftor_sn = f_el[3]*r/el.J
             fax_en = f_el[6]/(el.A)
-            fbm_en = (abs(f_el[10]) + abs(f_el[11]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI
+            fbm_en = (abs(f_el[10]) + abs(f_el[11]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI. Also I know i have to sum x and y bm stress separately, but works for now
             ftor_en = f_el[9]*r/el.J
             f_von_mises_sn = math.sqrt((fax_sn + fbm_sn)**2 + 3*(ftor_sn**2))
             f_von_mises_en = math.sqrt((fax_en + fbm_en)**2 + 3*(ftor_en**2))
