@@ -97,7 +97,7 @@ class Solver():
         self.all_nodes = []
         self.fixed_dofs = []
         self.plot_data_backpack = []
-        self.graph_scaling = 10
+        self.graph_scaling = 1000
     
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
@@ -137,45 +137,55 @@ class Solver():
         load_dict = {"x": 0, "y": 1, "z": 2, "t": 3, "ry": 4, "rz": 5}
         applied_dof = (node_app.id - 1)*6 + load_dict[type]
         self.all_loads[applied_dof] += load
-        self.applied_loads = self.all_loads
     
-    def apply_udl_vdl(self, s_node, e_node, load_start, load_end, load_dir):
+    def apply_udl_vdl(self, s_node, e_node, load_start, load_end, load_direction):
         s_n = s_node
         e_n = e_node
+        load_dir = load_direction
+        sn_load = load_start
+        en_load = load_end
+
         for el in self.all_elements:
             if el.s_node == s_n and el.e_node == e_n:
-                _, _, _, L = el.dircos_length_calc()
-                el.w1 = load_start
-                el.w2 = load_end
-                el.load_dir = load_dir
-                el.sn_x, el.sn_y, el.sn_z, el.en_x, el.en_y, el.en_z = s_n.x, s_n.y, s_n.z, e_n.x, e_n.y, e_n.z
-                angle = math.atan2(el.en_y - el.sn_y, el.en_x - el.sn_x)
-                
-                if load_dir == "Global_Y":
-                    load_sn_ax, load_en_ax = load_start*math.sin(angle), load_end*math.sin(angle)
-                    load_sn = load_start*math.cos(angle)
-                    load_en = load_end*math.cos(angle) 
-                else:
-                    load_sn_ax, load_en_ax, load_sn, load_en = 0, 0, load_start, load_end
-                Fx_sn_global = load_sn_ax * math.cos(angle) - load_sn * math.sin(angle)
-                Fy_sn_global = load_sn_ax * math.sin(angle) + load_sn * math.cos(angle)
-                Fx_en_global = load_en_ax * math.cos(angle) - load_en * math.sin(angle)
-                Fy_en_global = load_en_ax * math.sin(angle) + load_en * math.cos(angle)
+                F_applied_udl = np.zeros((12))
+                T = el.transformation_matrix()
+                _,_,_, L = el.dircos_length_calc()
+                load_dic = {"Global X": 0, "Global Y": 1, "Global Z": 2}
+                F_applied_udl[load_dic[load_dir]] += sn_load
+                F_applied_udl[load_dic[load_dir] + 6] += en_load
+                F_applied_local = T @ F_applied_udl
 
-                A_sn = L*(2*Fx_sn_global + Fx_en_global)/6
-                A_en = L*(Fx_sn_global + 2*Fx_en_global)/6
-                V_sn = L*(7*Fy_sn_global + 3*Fy_en_global)/20
-                M_sn = L*L*(3*load_sn + 2*load_en)/60
-                V_en = L*(3*Fy_sn_global + 7*Fy_en_global)/20
-                M_en = -L*L*(2*load_sn + 3*load_en)/60
+                M_ENF = np.zeros((12, 12))
+                M_ENF[0, 0] = L/3
+                M_ENF[0, 6] = L/6
+                M_ENF[6, 0] = L/6
+                M_ENF[6, 6] = L/3
 
-                self.apply_ptload_ptmoment(s_n, "x", A_sn)
-                self.apply_ptload_ptmoment(e_n, "x", A_en)
-                self.apply_ptload_ptmoment(s_n, "ry", M_sn)
-                self.apply_ptload_ptmoment(e_n, "ry", M_en)
-                self.apply_ptload_ptmoment(s_n, "y", V_sn)
-                self.apply_ptload_ptmoment(e_n, "y", V_en)
-    
+                M_ENF[1, 1] = 7*L/20
+                M_ENF[1, 7] = 3*L/20
+                M_ENF[5, 1] = 3*(L**2)/60
+                M_ENF[5, 7] = 2*(L**2)/60
+                M_ENF[7, 1] = 3*L/20
+                M_ENF[7, 7] = 7*L/20
+                M_ENF[11, 1] = -2*(L**2)/60
+                M_ENF[11, 7] = -3*(L**2)/60
+
+                M_ENF[2, 2] = 7*L/20
+                M_ENF[2, 8] = 3*L/20
+                M_ENF[4, 2] = -3*(L**2)/60
+                M_ENF[4, 8] = -2*(L**2)/60
+                M_ENF[8, 2] = 3*L/20
+                M_ENF[8, 8] = 7*L/20
+                M_ENF[10, 2] = 2*(L**2)/60
+                M_ENF[10, 8] = 3*(L**2)/60
+
+                F_with_ENF_global = T.T @ M_ENF @ F_applied_local
+
+                dofs = s_n.dofs + e_n.dofs
+
+                for i, dof in enumerate(dofs):
+                    self.all_loads[dof] += F_with_ENF_global[i]
+ 
     def system_stiffness_calc(self):
         num_nodes = self.num_nodes
         self.K_system = np.zeros(((num_nodes*6), (num_nodes*6)))
@@ -192,13 +202,13 @@ class Solver():
     def displ_calc(self):
         K_system = self.system_stiffness_calc()
         K_free = K_system[np.ix_(self.free_dofs, self.free_dofs)]
-        F_Free = self.applied_loads[np.ix_(self.free_dofs)]
+        F_Free = self.all_loads[np.ix_(self.free_dofs)]
         u_free = np.linalg.solve(K_free, F_Free)
         self.U_global[self.free_dofs] = u_free
 
     def calc_reac(self):
         F_element = self.K_system @ self.U_global
-        self.F_reactions = F_element - self.applied_loads
+        self.F_reactions = F_element - self.all_loads
 
 class postprocessor():
     def __init__(self, solved_model):
@@ -342,7 +352,13 @@ load_dict = {"x": 0, "y": 1, "z": 2, "t": 3, "ry": 4, "rz": 5}
 load_type = {"Local_Y", "Global_Y"}
 frame.apply_udl_vdl(node2, node3, -3, -1, "Global_Y")
 """
-frame.apply_ptload_ptmoment(n13, "ry", 100000)
+
+frame.apply_udl_vdl(n1, n5, 1000, 1000, "Global X")
+frame.apply_udl_vdl(n2, n6, 1000, 1000, "Global X")
+frame.apply_udl_vdl(n5, n9, 1000, 1500, "Global X")
+frame.apply_udl_vdl(n6, n10, 1000, 1500, "Global X")
+frame.apply_udl_vdl(n9, n13, 1500, 2000, "Global X")
+frame.apply_udl_vdl(n10, n13, 1500, 2000, "Global X")
 
 #Initiialise the post processor
 post_proc = postprocessor(frame)
