@@ -103,7 +103,7 @@ class Solver():
         self.fixed_dofs = []
         self.plot_data_backpack = []
         self.von_mises_backpack = []
-        self.graph_scaling = 100
+        self.graph_scaling = 20
     
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
@@ -360,15 +360,63 @@ G = 77e9          # Shear Modulus (Pa)
 J = 1.6e-5       # Polar MOI (m^4)
 moc = "Steel"
 
-n2 = node(2, 0, 0, 0)
-n1 = node(1, 1.524, 0, 0)
+n1 = node(1, 0, 0, 0)
+n2 = node(2, 1, 0, 0)
+n3 = node(3, 1, 0, 1)
+n4 = node(4, 0, 0, 1)
+
+n5 = node(5, 0, 1, 0)
+n6 = node(6, 1, 1, 0)
+n7 = node(7, 1, 1, 1)
+n8 = node(8, 0, 1, 1)
+
+n9 = node(9, 0, 2, 0)
+n10 = node(10, 1, 2, 0)
+n11 = node(11, 1, 2, 1)
+n12 = node(12, 0, 2, 1)
+
+n13 = node(13, 0.5, 3, 0.5)
 
 frame.add_node(n1)
 frame.add_node(n2)
+frame.add_node(n3)
+frame.add_node(n4)
+
+frame.add_node(n5)
+frame.add_node(n6)
+frame.add_node(n7)
+frame.add_node(n8)
+
+frame.add_node(n9)
+frame.add_node(n10)
+frame.add_node(n11)
+frame.add_node(n12)
+
+frame.add_node(n13)
 
 #node_conn((s_node, e_node, moc, area, MOI, I, J, G))
 
-node_conn = [(n1, n2, moc, 1, Iy, Iz, J, G)]
+node_conn = [(n5, n6, moc, 0.01, Iy, Iz, J, G),
+             (n6, n7, moc, 0.01, Iy, Iz, J, G),
+             (n7, n8, moc, 0.01, Iy, Iz, J, G),
+             (n8, n5, moc, 0.01, Iy, Iz, J, G),
+             (n1, n5, moc, 0.01, Iy, Iz, J, G),
+             (n2, n6, moc, 0.01, Iy, Iz, J, G),
+             (n3, n7, moc, 0.01, Iy, Iz, J, G),
+             (n4, n8, moc, 0.01, Iy, Iz, J, G),
+             (n5, n9, moc, 0.01, Iy, Iz, J, G),
+             (n6, n10, moc, 0.01, Iy, Iz, J, G),
+             (n7, n11, moc, 0.01, Iy, Iz, J, G),
+             (n8, n12, moc, 0.01, Iy, Iz, J, G),
+             (n9, n10, moc, 0.01, Iy, Iz, J, G),
+             (n10, n11, moc, 0.01, Iy, Iz, J, G),
+             (n11, n12, moc, 0.01, Iy, Iz, J, G),
+             (n12, n9, moc, 0.01, Iy, Iz, J, G),
+             (n9, n13, moc, 0.01, Iy, Iz, J, G),
+             (n10, n13, moc, 0.01, Iy, Iz, J, G),
+             (n11, n13, moc, 0.01, Iy, Iz, J, G),
+             (n12, n13, moc, 0.01, Iy, Iz, J, G)]
+
 frame.add_elements()
 
 '''
@@ -380,11 +428,12 @@ support_types = {"Fixed": (1, 1, 1, 1, 1, 1),
 UDL/VDL Load dict
 load_dic = {"Global X": 0, "Global Y": 1, "Global Z": 2}
 '''
-
+frame.add_support(n1, "Fixed")
 frame.add_support(n2, "Fixed")
+frame.add_support(n3, "Fixed")
+frame.add_support(n4, "Fixed")
 
-frame.apply_udl_vdl(n1, n2, 0, -7500, "Global Y")
-frame.apply_ptload_ptmoment(n1, "x", 5000)
+frame.apply_ptload_ptmoment(n13, "ry", 110000)
 
 post_proc = postprocessor(frame)
 post_proc.plot_3d()
