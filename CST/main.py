@@ -289,32 +289,40 @@ frame = Solver()
 
 moc = "Steel"
 
-# 1. Algorithmic Node Generation (3 rows: y=0, 0.5, 1.0 | 6 columns: x=0 to 5)
+# 1. Algorithmic Node Generation
 nodes = {}
 node_id = 1
-for x in range(6):
-    for y in [0.0, 0.5, 1.0]:
-        n = cst_element_node(node_id, x, y)
-        nodes[(x, y)] = n
+nx = 20 # Number of elements in the X direction
+
+# We loop to nx + 1 to cap off the right side of the elements
+for i in range(nx + 1):
+    for y_coord in [0.0, 0.5, 1.0]:
+        # i is the index (0, 1, 2...). 
+        # x_coord is the physical location (0.0, 0.5, 1.0...)
+        x_coord = i * 0.5 
+        
+        n = cst_element_node(node_id, x_coord, y_coord)
+        # Store in dictionary using the INTEGER index 'i', not the physical x_coord
+        nodes[(i, y_coord)] = n 
         frame.add_node(n)
         node_id += 1
 
 # 2. Algorithmic Element Connectivity (Mirrored about y=0.5)
 node_conn = []
-for x in range(5):
+for i in range(nx): # Loop over the 20 empty cells
     # BOTTOM ROW (y=0.0 to 0.5) -> Diagonal /
-    n_bl = nodes[(x, 0.0)]
-    n_br = nodes[(x+1, 0.0)]
-    n_tl = nodes[(x, 0.5)]
-    n_tr = nodes[(x+1, 0.5)]
+    n_bl = nodes[(i, 0.0)]
+    n_br = nodes[(i+1, 0.0)] # i+1 correctly grabs the next integer column
+    n_tl = nodes[(i, 0.5)]
+    n_tr = nodes[(i+1, 0.5)]
     node_conn.append((n_bl, n_br, n_tr, moc, 0.01))
     node_conn.append((n_bl, n_tr, n_tl, moc, 0.01))
 
     # TOP ROW (y=0.5 to 1.0) -> Diagonal \
-    n_bl_t = nodes[(x, 0.5)]
-    n_br_t = nodes[(x+1, 0.5)]
-    n_tl_t = nodes[(x, 1.0)]
-    n_tr_t = nodes[(x+1, 1.0)]
+    n_bl_t = nodes[(i, 0.5)]
+    n_br_t = nodes[(i+1, 0.5)]
+    n_tl_t = nodes[(i, 1.0)]
+    n_tr_t = nodes[(i+1, 1.0)]
     node_conn.append((n_bl_t, n_br_t, n_tl_t, moc, 0.01))
     node_conn.append((n_tl_t, n_br_t, n_tr_t, moc, 0.01))
 
@@ -324,10 +332,9 @@ frame.add_support(nodes[(0, 0.0)], "Fixed")
 frame.add_support(nodes[(0, 0.5)], "Fixed")
 frame.add_support(nodes[(0, 1.0)], "Fixed")
 
-frame.apply_ptload_ptmoment(nodes[(5, 1.0)], "x", 50000000)
-frame.apply_ptload_ptmoment(nodes[(5, 0.0)], "x", 50000000)
-frame.apply_ptload_ptmoment(nodes[(5, 1.0)], "y", 100000000)
-frame.apply_ptload_ptmoment(nodes[(5, 0.0)], "y", -100000000)
+frame.apply_ptload_ptmoment(nodes[(19, 1.0)], "x", 50000000)
+frame.apply_ptload_ptmoment(nodes[(19, 0.0)], "x", 50000000)
+frame.apply_ptload_ptmoment(nodes[(19, 0.5)], "x", 100000000)
 
 post_proc = postprocessor(frame)
 post_proc.plot_2d()
