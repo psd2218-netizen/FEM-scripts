@@ -43,6 +43,8 @@ class cst_element():
         self.mu = material(self.moc).poissons_ratio()
 
     def stiffness_matrix(self):
+        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
+        A = abs((np.linalg.det(node_array))/2)
 
         #B matrix calcs
         b1 = self.yn - self.ym
@@ -51,13 +53,10 @@ class cst_element():
         g1 = self.xm - self.xn
         g2 = self.xl - self.xm
         g3 = self.xn - self.xl
-        B = np.array([(b1, 0, b2, 0, b3, 0), (0, g1, 0, g2, 0, g3), (g1, b1, g2, b2, g3, b3)])
+        B = (1/(2*A))*np.array([(b1, 0, b2, 0, b3, 0), (0, g1, 0, g2, 0, g3), (g1, b1, g2, b2, g3, b3)])
 
         #D matrix calcs
         D = (self.E/(1-self.mu**2))*(np.array([(1, self.mu, 0), (self.mu, 1, 0), (0, 0, (1-self.mu)*0.5)]))
-
-        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
-        A = abs((np.linalg.det(node_array))/2)
 
         self.k = self.t * A * B.T @ D @ B
         return self.k
