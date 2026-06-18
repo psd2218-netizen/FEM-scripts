@@ -180,6 +180,32 @@ class Solver():
         u_free = np.linalg.solve(K_free, F_Free)
         self.U_global[self.free_dofs] = u_free
 
+    def von_mises_calc(self):
+        
+        u_e = np.zeros(6)
+
+        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
+        A = abs((np.linalg.det(node_array))/2)
+
+        b1, b2, b3 = self.yn - self.ym, self.ym - self.yl, self.yl - self.yn
+        g1, g2, g3 = self.xm - self.xn, self.xl - self.xm, self.xn - self.xl
+        
+        B = (1/(2*A)) * np.array([(b1, 0, b2, 0, b3, 0), 
+                                  (0, g1, 0, g2, 0, g3), 
+                                  (g1, b1, g2, b2, g3, b3)])
+
+        D = (self.E/(1-self.mu**2)) * np.array([(1, self.mu, 0), 
+                                                (self.mu, 1, 0), 
+                                                (0, 0, (1-self.mu)*0.5)])
+
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
+        stress_vector = D @ B @ u_e
+
+        n1, n2, t = stress_vector
+
+        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+        return von_mises
+    
     def calc_reac(self):
         F_element = self.K_system @ self.U_global
         self.F_reactions = F_element - self.all_loads
@@ -194,51 +220,7 @@ class Solver():
             if node_is_supported:
                 fx = self.F_reactions[n.dofs[0]]
                 fy = self.F_reactions[n.dofs[1]]
-                
                 print(f"{n.id:<6} {fx:<12.3f} {fy:<12.3f}")
-    
-    '''
-    def calc_axial_stress(self):
-        print("\n--- ELEMENT AXIAL STRESSES ---")
-        print(f"{'Element':<10} {'Start Node':<12} {'End Node':<10} {'Stress (Pa)':<15}")
-        print("-" * 50)
-
-        for idx, el in enumerate(self.all_elements):
-            l, m, n, L = el.dircos_length_calc()
-            E = el.E
-            C_matrix = np.array([-l, -m, -n, l, m, n])
-            s_u = self.U_global[el.s_node.dofs[0:3]]
-            e_u = self.U_global[el.e_node.dofs[0:3]]
-            u_element = np.concatenate((s_u, e_u))
-            stress = (E / L) * np.dot(C_matrix, u_element)
-            print(f"El {idx+1:<7} Node {el.s_node.id:<7} Node {el.e_node.id:<7} {stress:<15.2f}")
-    
-    def von_mises(self):
-        self.von_mises_backpack = []
-        self.von_mises_backpack_with_el_ref = {}
-        self.calc_axial_stress()
-        for el in self.all_elements:
-            r = math.sqrt(el.A/math.pi) # As commented below in inputs, just assuming the section is circle and taking radius from specified area as I am lazy to add more sections now.
-            s_n = el.s_node
-            e_n = el.e_node
-            dofs = s_n.dofs + e_n.dofs
-            U_global_el = self.U_global[dofs]
-            T = el.transformation_matrix()
-            u_local = T @ U_global_el
-            k = el.local_stiffness_matrix()
-            f_el = k @ u_local
-            fax_sn = f_el[0]/(el.A)
-            fbm_sn = (abs(f_el[4]) + abs(f_el[5]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI. Also I know i have to sum x and y bm stress separately, but works for now
-            ftor_sn = f_el[3]*r/el.J
-            fax_en = f_el[6]/(el.A)
-            fbm_en = (abs(f_el[10]) + abs(f_el[11]))*r/(el.Iy) #Iy = Iz for a circular rod, so doesnot matter which MOI. Also I know i have to sum x and y bm stress separately, but works for now
-            ftor_en = f_el[9]*r/el.J
-            f_von_mises_sn = math.sqrt((fax_sn + fbm_sn)**2 + 3*(ftor_sn**2))
-            f_von_mises_en = math.sqrt((fax_en + fbm_en)**2 + 3*(ftor_en**2))
-            f_von_mises = max(f_von_mises_en, f_von_mises_sn)
-            self.von_mises_backpack.append((s_n, e_n, f_von_mises))
-            self.von_mises_backpack_with_el_ref[el] = (s_n, e_n, f_von_mises)
-    '''
 
 class postprocessor():
     def __init__(self, solved_model):
@@ -255,7 +237,7 @@ class postprocessor():
         for el in self.model.all_elements:
             x_orig = [el.l.x, el.n.x, el.m.x, el.l.x]
             y_orig = [el.l.y, el.n.y, el.m.y, el.l.y]
-
+            
             ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=1)
 
             ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
@@ -332,9 +314,7 @@ frame.add_support(nodes[(0, 0.0)], "Fixed")
 frame.add_support(nodes[(0, 0.5)], "Fixed")
 frame.add_support(nodes[(0, 1.0)], "Fixed")
 
-frame.apply_ptload_ptmoment(nodes[(19, 1.0)], "x", 50000000)
-frame.apply_ptload_ptmoment(nodes[(19, 0.0)], "x", 50000000)
-frame.apply_ptload_ptmoment(nodes[(19, 0.5)], "x", 100000000)
+frame.apply_ptload_ptmoment(nodes[(19, 1.0)], "y", -200000)
 
 post_proc = postprocessor(frame)
 post_proc.plot_2d()
