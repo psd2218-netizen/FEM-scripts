@@ -60,6 +60,32 @@ class cst_element():
 
         self.k = self.t * A * B.T @ D @ B
         return self.k
+    
+    def von_mises_calc(self, U_global):
+        self.U_global = U_global        
+        u_e = np.zeros(6)
+
+        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
+        A = abs((np.linalg.det(node_array))/2)
+
+        b1, b2, b3 = self.yn - self.ym, self.ym - self.yl, self.yl - self.yn
+        g1, g2, g3 = self.xm - self.xn, self.xl - self.xm, self.xn - self.xl
+        
+        B = (1/(2*A)) * np.array([(b1, 0, b2, 0, b3, 0), 
+                                  (0, g1, 0, g2, 0, g3), 
+                                  (g1, b1, g2, b2, g3, b3)])
+        
+        D = (self.E/(1-self.mu**2)) * np.array([(1, self.mu, 0), 
+                                                (self.mu, 1, 0), 
+                                                (0, 0, (1-self.mu)*0.5)])
+
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
+        stress_vector = D @ B @ u_e
+
+        n1, n2, t = stress_vector
+
+        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+        return von_mises
 
 class Solver():
     def __init__(self):
@@ -179,32 +205,6 @@ class Solver():
         F_Free = self.all_loads[np.ix_(self.free_dofs)]
         u_free = np.linalg.solve(K_free, F_Free)
         self.U_global[self.free_dofs] = u_free
-
-    def von_mises_calc(self):
-        
-        u_e = np.zeros(6)
-
-        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
-        A = abs((np.linalg.det(node_array))/2)
-
-        b1, b2, b3 = self.yn - self.ym, self.ym - self.yl, self.yl - self.yn
-        g1, g2, g3 = self.xm - self.xn, self.xl - self.xm, self.xn - self.xl
-        
-        B = (1/(2*A)) * np.array([(b1, 0, b2, 0, b3, 0), 
-                                  (0, g1, 0, g2, 0, g3), 
-                                  (g1, b1, g2, b2, g3, b3)])
-
-        D = (self.E/(1-self.mu**2)) * np.array([(1, self.mu, 0), 
-                                                (self.mu, 1, 0), 
-                                                (0, 0, (1-self.mu)*0.5)])
-
-        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
-        stress_vector = D @ B @ u_e
-
-        n1, n2, t = stress_vector
-
-        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
-        return von_mises
     
     def calc_reac(self):
         F_element = self.K_system @ self.U_global
@@ -238,7 +238,7 @@ class postprocessor():
             x_orig = [el.l.x, el.n.x, el.m.x, el.l.x]
             y_orig = [el.l.y, el.n.y, el.m.y, el.l.y]
             
-            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=1)
+            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.75)
 
             ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
             ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
@@ -257,7 +257,12 @@ class postprocessor():
                 el.l.y + uy_l * scale
             ]
             
-            ax.fill(x_def, y_def, color='blue', alpha=0.15, edgecolor='blue', linewidth=1.5)
+            von_mises_stress = el.von_mises_calc(self.model.U_global)
+            Ys = material(el.moc).yield_stress()
+
+            color_ratio = min(1, von_mises_stress/Ys)
+
+            ax.fill(x_def, y_def, color=(color_ratio, 0, 1-color_ratio), alpha=0.75, edgecolor="black", linewidth=0.5)
 
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
@@ -271,50 +276,71 @@ frame = Solver()
 
 moc = "Steel"
 
-# 1. Algorithmic Node Generation
+# ---------------------------------------------------------
+# DYNAMIC MESH GENERATOR
+# ---------------------------------------------------------
 nodes = {}
 node_id = 1
-nx = 20 # Number of elements in the X direction
 
-# We loop to nx + 1 to cap off the right side of the elements
+# --- Adjust these to make the mesh as fine as you want! ---
+nx = 40  # Number of squares along the length
+ny = 10  # Number of squares along the height
+beam_length = 10.0
+beam_height = 1.0
+
+dx = beam_length / nx
+dy = beam_height / ny
+
+# 1. Parameterized Node Generation
 for i in range(nx + 1):
-    for y_coord in [0.0, 0.5, 1.0]:
-        # i is the index (0, 1, 2...). 
-        # x_coord is the physical location (0.0, 0.5, 1.0...)
-        x_coord = i * 0.5 
+    for j in range(ny + 1):
+        x_coord = i * dx
+        y_coord = j * dy
         
         n = cst_element_node(node_id, x_coord, y_coord)
-        # Store in dictionary using the INTEGER index 'i', not the physical x_coord
-        nodes[(i, y_coord)] = n 
+        
+        # We index the dictionary by the grid coordinates (i, j)
+        nodes[(i, j)] = n 
         frame.add_node(n)
         node_id += 1
 
-# 2. Algorithmic Element Connectivity (Mirrored about y=0.5)
+# 2. Parameterized Element Connectivity
 node_conn = []
-for i in range(nx): # Loop over the 20 empty cells
-    # BOTTOM ROW (y=0.0 to 0.5) -> Diagonal /
-    n_bl = nodes[(i, 0.0)]
-    n_br = nodes[(i+1, 0.0)] # i+1 correctly grabs the next integer column
-    n_tl = nodes[(i, 0.5)]
-    n_tr = nodes[(i+1, 0.5)]
-    node_conn.append((n_bl, n_br, n_tr, moc, 0.01))
-    node_conn.append((n_bl, n_tr, n_tl, moc, 0.01))
+for i in range(nx):
+    for j in range(ny):
+        # Grab the 4 corners of the current grid square
+        n_bl = nodes[(i, j)]       # Bottom-Left
+        n_br = nodes[(i+1, j)]     # Bottom-Right
+        n_tl = nodes[(i, j+1)]     # Top-Left
+        n_tr = nodes[(i+1, j+1)]   # Top-Right
 
-    # TOP ROW (y=0.5 to 1.0) -> Diagonal \
-    n_bl_t = nodes[(i, 0.5)]
-    n_br_t = nodes[(i+1, 0.5)]
-    n_tl_t = nodes[(i, 1.0)]
-    n_tr_t = nodes[(i+1, 1.0)]
-    node_conn.append((n_bl_t, n_br_t, n_tl_t, moc, 0.01))
-    node_conn.append((n_tl_t, n_br_t, n_tr_t, moc, 0.01))
+        # Split the square into two triangles /
+        if (i + j) % 2 == 0:
+    # Split with /
+            node_conn.append((n_bl, n_br, n_tr, moc, 0.01))
+            node_conn.append((n_bl, n_tr, n_tl, moc, 0.01))
+        else:
+            # Split with \
+            node_conn.append((n_bl, n_br, n_tl, moc, 0.01))
+            node_conn.append((n_br, n_tr, n_tl, moc, 0.01))
 
 frame.add_elements()
 
-frame.add_support(nodes[(0, 0.0)], "Fixed")
-frame.add_support(nodes[(0, 0.5)], "Fixed")
-frame.add_support(nodes[(0, 1.0)], "Fixed")
+# 3. Dynamic Supports (Fix the entire left wall at x=0)
+for j in range(ny + 1):
+    frame.add_support(nodes[(0, j)], "Fixed")
 
-frame.apply_ptload_ptmoment(nodes[(19, 1.0)], "y", -200000)
+# ny/2 finds the middle of the height (y = 0.5)
+mid_y_index = int(ny / 2) 
 
+# Apply the load exactly on the neutral axis
+frame.apply_ptload_ptmoment(nodes[(nx, mid_y_index)], "x", 1500000)
+
+# ---------------------------------------------------------
+# SOLVE AND PLOT
+# ---------------------------------------------------------
 post_proc = postprocessor(frame)
+
+# You can adjust the deformation scale if the finer mesh makes it look too warped
+post_proc.scale = 1 
 post_proc.plot_2d()
