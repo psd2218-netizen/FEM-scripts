@@ -238,7 +238,7 @@ class postprocessor():
             x_orig = [el.l.x, el.n.x, el.m.x, el.l.x]
             y_orig = [el.l.y, el.n.y, el.m.y, el.l.y]
             
-            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.75)
+            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
 
             ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
             ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
@@ -262,7 +262,7 @@ class postprocessor():
 
             color_ratio = min(1, von_mises_stress/Ys)
 
-            ax.fill(x_def, y_def, color=(color_ratio, 0, 1-color_ratio), alpha=0.75, edgecolor="black", linewidth=0.5)
+            ax.fill(x_def, y_def, color=(color_ratio, 0, 1-color_ratio), alpha=0.85, edgecolor="black", linewidth=0.001)
 
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
@@ -283,8 +283,8 @@ nodes = {}
 node_id = 1
 
 # --- Adjust these to make the mesh as fine as you want! ---
-nx = 40  # Number of squares along the length
-ny = 10  # Number of squares along the height
+nx = 100  # Number of squares along the length
+ny = 50  # Number of squares along the height
 beam_length = 10.0
 beam_height = 1.0
 
@@ -334,7 +334,7 @@ for j in range(ny + 1):
 mid_y_index = int(ny / 2) 
 
 # Apply the load exactly on the neutral axis
-frame.apply_ptload_ptmoment(nodes[(nx, mid_y_index)], "x", 1500000)
+frame.apply_ptload_ptmoment(nodes[(nx, mid_y_index)], "y", -100000)
 
 # ---------------------------------------------------------
 # SOLVE AND PLOT
