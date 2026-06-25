@@ -26,7 +26,7 @@ loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group"
 surface_tags = gmsh.model.add_physical_group(2, [rect] , -1, "mesh_surf")
 
 all_points = gmsh.model.getEntities(0)
-gmsh.model.mesh.set_size(all_points, 0.15)
+gmsh.model.mesh.set_size(all_points, 0.05)
 
 gmsh.model.mesh.generate(2)
 
@@ -61,7 +61,7 @@ plate.add_elements(node_conn)
 fixed_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags)
 loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
-load = 100000
+load = 3000000
 load_per_node = load / len(loaded_nodes)
 
 for node in loaded_nodes:
@@ -74,3 +74,6 @@ plate.run()
 
 gmsh.fltk.run()
 gmsh.finalize()
+
+post_proc = postprocessor(plate, scale=50)
+post_proc.plot_2d()

@@ -1,5 +1,6 @@
 import numpy as np
 import math
+import matplotlib.pyplot as plt
 
 class cst_element_node():
     dof = 2
@@ -93,7 +94,6 @@ class Solver():
         self.fixed_dofs = []
         self.plot_data_backpack = []
         self.von_mises_backpack = []
-        self.graph_scaling = 1
     
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
@@ -224,3 +224,54 @@ class Solver():
     def run(self):
         self.displ_calc()
         self.calc_reac()        
+
+class postprocessor():
+    def __init__(self, solved_model, scale):
+        self.model = solved_model
+        self.scale = scale
+
+    def plot_2d(self):
+        self.model.displ_calc()
+        self.model.calc_reac()
+        
+        fig, ax = plt.subplots(figsize=(10, 8))
+        scale = self.scale
+
+        for el in self.model.all_elements:
+            x_orig = [el.l.x, el.n.x, el.m.x, el.l.x]
+            y_orig = [el.l.y, el.n.y, el.m.y, el.l.y]
+            
+            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
+
+            ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
+            ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
+            ux_m, uy_m = self.model.U_global[el.m.dofs[0]], self.model.U_global[el.m.dofs[1]]
+            
+            x_def = [
+                el.l.x + ux_l * scale, 
+                el.n.x + ux_n * scale, 
+                el.m.x + ux_m * scale, 
+                el.l.x + ux_l * scale
+            ]
+            y_def = [
+                el.l.y + uy_l * scale, 
+                el.n.y + uy_n * scale, 
+                el.m.y + uy_m * scale, 
+                el.l.y + uy_l * scale
+            ]
+            
+            von_mises_stress = el.von_mises_calc(self.model.U_global)
+            Ys = material(el.moc).yield_stress()
+
+            color_ratio = min(1, von_mises_stress/Ys)
+
+            ax.fill(x_def, y_def, color=(color_ratio, 0, 1-color_ratio), alpha=0.85, edgecolor="black", linewidth=0.001)
+
+        ax.set_aspect('equal')
+        ax.set_xlabel('Global X')
+        ax.set_ylabel('Global Y')
+        ax.set_title(f'CST Deformed Shape (Scale: {scale}x)')
+        ax.grid(True, linestyle=':')
+        
+        plt.show()
+
