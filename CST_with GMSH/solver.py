@@ -221,10 +221,6 @@ class Solver():
                 fy = self.F_reactions[n.dofs[1]]
                 print(f"{n.id:<6} {fx:<12.3f} {fy:<12.3f}")
     
-    def run(self):
-        self.displ_calc()
-        self.calc_reac()        
-
 class postprocessor():
     def __init__(self, solved_model, scale):
         self.model = solved_model

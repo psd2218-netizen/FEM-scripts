@@ -14,9 +14,10 @@ W = 2
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-circ = draw.add_disk(L/2, W/2, 0, 0.5, 0.5)
+circ1 = draw.add_disk(L/2, W/4, 0, 0.3, 0.3)
+circ2 = draw.add_disk(L/2, 3*W/4, 0, 0.3, 0.3)
 
-part, _ = draw.cut([(2,rect)], [(2, circ)])
+part, _ = draw.cut([(2,rect)], [(2, circ1), (2, circ2)])
 part_tag = [tag for dim, tag in part]
 
 draw.synchronize()
