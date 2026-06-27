@@ -5,6 +5,8 @@ plate = Solver()
 gmsh.initialize()
 gmsh.model.add("Plate 2x1")
 
+gmsh.clear()
+
 draw = gmsh.model.occ()
 L = 5
 W = 2
@@ -12,8 +14,14 @@ W = 2
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
+circ = draw.add_disk(L/2, W/2, 0, 0.5, 0.5)
+
+part, _ = draw.cut([(2,rect)], [(2, circ)])
+part_tag = [tag for dim, tag in part]
 
 draw.synchronize()
+print(part)
+
 
 left_edge = gmsh.model.getEntitiesInBoundingBox(-resol, -resol, -resol, resol, W+resol, resol, 1)
 left_tags = [tag for dim, tag in left_edge]
@@ -21,9 +29,17 @@ left_tags = [tag for dim, tag in left_edge]
 right_edge = gmsh.model.getEntitiesInBoundingBox(L-resol,-resol, -resol, L+resol, W+resol, resol, 1)
 right_tags = [tag for dim, tag in right_edge]
 
-fixed_group_tags = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
+top_edge = gmsh.model.getEntitiesInBoundingBox(-resol, W-resol, -resol, L+resol, W+resol, resol)
+top_tags = [tag for dim, tag in top_edge]
+
+bottom_edge = gmsh.model.getEntitiesInBoundingBox(-resol, -resol, -resol, L+resol, W+resol, resol)
+bottom_tags = [tag for dim, tag in bottom_edge]
+
+fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
+fixed_group_tags = fixed_group_tags_1
+
 loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
-surface_tags = gmsh.model.add_physical_group(2, [rect] , -1, "mesh_surf")
+surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 
 all_points = gmsh.model.getEntities(0)
 gmsh.model.mesh.set_size(all_points, 0.05)
@@ -61,7 +77,7 @@ plate.add_elements(node_conn)
 fixed_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags)
 loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
-load = 3000000
+load = 2500000
 load_per_node = load / len(loaded_nodes)
 
 for node in loaded_nodes:
@@ -70,10 +86,8 @@ for node in loaded_nodes:
 for node in fixed_nodes:
     plate.add_support(nodes_collection[node], "Fixed")
 
-plate.run()
-
 gmsh.fltk.run()
 gmsh.finalize()
 
-post_proc = postprocessor(plate, scale=50)
+post_proc = postprocessor(plate, scale=20)
 post_proc.plot_2d()
