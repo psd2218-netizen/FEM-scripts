@@ -261,7 +261,12 @@ class postprocessor():
 
             color_ratio = min(1, von_mises_stress/Ys)
 
-            ax.fill(x_def, y_def, color=(color_ratio, 0, 1-color_ratio), alpha=0.85, edgecolor="black", linewidth=0.001)
+            if von_mises_stress >= Ys:
+                clr = (0, 1, 0)
+            else: 
+                clr = (color_ratio, 0, 1-color_ratio)
+            
+            ax.fill(x_def, y_def, color = clr, alpha=0.85, edgecolor="black", linewidth=0.001)
 
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
