@@ -44,9 +44,10 @@ bottom_edge = gmsh.model.getEntitiesInBoundingBox(-resol, -resol, -resol, L+reso
 bottom_tags = [tag for dim, tag in bottom_edge]
 
 fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
+fixed_group_tags_2 = gmsh.model.add_physical_group(1, right_tags, -1, "Fixed_group")
 fixed_group_tags = fixed_group_tags_1
 
-loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
+loaded_side_tags = gmsh.model.addPhysicalGroup(1, top_tags, -1, "Loaded_group")
 surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 
 all_points = gmsh.model.getEntities(0)
@@ -55,7 +56,7 @@ all_points = gmsh.model.getEntities(0)
 
 #MESHING START
 
-gmsh.model.mesh.set_size(all_points, 0.03) #Add the necessary mesh size here
+gmsh.model.mesh.set_size(all_points, 0.04) #Add the necessary mesh size here
 gmsh.model.mesh.generate(2)
 nodes = gmsh.model.mesh.get_nodes()
 all_elements = gmsh.model.mesh.get_elements(2)
@@ -91,18 +92,22 @@ for i in range(len(elements_conn)):
 
 plate.add_elements(node_conn)
 
-fixed_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags)
+fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_1)
+fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_2)
 loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
 #ADD LOADS AND BCs HERE
 
-load = 1000000
+load = -3000000
 load_per_node = load / len(loaded_nodes)
 
 for node in loaded_nodes:
-    plate.apply_ptload_ptmoment(nodes_collection[node], "x", load_per_node)
+    plate.apply_ptload_ptmoment(nodes_collection[node], "y", load_per_node)
 
-for node in fixed_nodes:
+for node in fixed_nodes_1:
+    plate.add_support(nodes_collection[node], "Fixed")
+
+for node in fixed_nodes_2:
     plate.add_support(nodes_collection[node], "Fixed")
 
 gmsh.fltk.run()
