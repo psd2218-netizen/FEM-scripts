@@ -13,15 +13,15 @@ mesh_size_list = [0.6, 0.5, 0.4, 0.3, 0.25, 0.125, 0.0625, 0.03125, 0.0165125, 0
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-#circ1 = draw.add_disk(L/2, W/2, 0, 0.2, 0.2)
+circ1 = draw.add_disk(L/2, W/2, 0, 0.2, 0.2)
 #circ2 = draw.add_disk(L/2, 3*W/4, 0, 0.1, 0.1)
 #circ3 = draw.add_disk(L/3, W/2, 0, 0.4, 0.4)
 #circ4 = draw.add_disk(2*L/3, W/2, 0, 0.4, 0.4)
 
-Items_to_cut = []
+Items_to_cut = [(2, circ1)]
 Base_metal = [(2,rect)]
 
-part = Base_metal
+part, _ = draw.cut(Base_metal, Items_to_cut)
 part_tag = [tag for dim, tag in part]
 
 #The geometry section ends here
@@ -54,7 +54,49 @@ all_points = gmsh.model.getEntities(0)
 #Grouping ends
 strain_en_list = []
 displ_list = []
-#MESHING START
+
+#GEMINI CODE FOR TESTING
+
+def apply_uniform_edge_load(plate_model, nodes_dict, loaded_node_tags, total_load, direction):
+    """
+    Distributes a total load accurately across a straight mesh edge,
+    automatically accounting for corners and uneven mesh spacing.
+    """
+    # 1. Grab the actual node objects from your dictionary
+    edge_nodes = [nodes_dict[tag] for tag in loaded_node_tags]
+    
+    # 2. Sort the nodes geometrically along the edge.
+    # Sorting by (x + y) safely handles both perfectly vertical and perfectly horizontal edges.
+    edge_nodes.sort(key=lambda n: n.x + n.y)
+    
+    # 3. Calculate the total geometric length of the edge
+    total_length = math.dist((edge_nodes[0].x, edge_nodes[0].y), 
+                             (edge_nodes[-1].x, edge_nodes[-1].y))
+    
+    # Pressure is Force / Length
+    pressure = total_load / total_length
+    
+    # 4. Calculate tributary length for each node
+    for i, node in enumerate(edge_nodes):
+        tributary_length = 0.0
+        
+        # Look backwards: Add half the distance to the previous node (if one exists)
+        if i > 0:
+            prev_node = edge_nodes[i-1]
+            dist_prev = math.dist((node.x, node.y), (prev_node.x, prev_node.y))
+            tributary_length += 0.5 * dist_prev
+            
+        # Look forwards: Add half the distance to the next node (if one exists)
+        if i < len(edge_nodes) - 1:
+            next_node = edge_nodes[i+1]
+            dist_next = math.dist((node.x, node.y), (next_node.x, next_node.y))
+            tributary_length += 0.5 * dist_next
+            
+        # 5. Calculate final nodal force and apply it to the solver
+        nodal_force = pressure * tributary_length
+        plate_model.apply_ptload_ptmoment(node, direction, nodal_force)
+
+#GEMINI CODE FOR TESTING
 
 def build_and_solve_model(mesh_size):
 
@@ -105,22 +147,23 @@ def build_and_solve_model(mesh_size):
 
     load = 50000
     load_per_node = load / len(loaded_nodes)
-
+    '''
     for node in loaded_nodes:
         plate.apply_ptload_ptmoment(nodes_collection[node], "x", load_per_node)
-
+    '''
     for node in fixed_nodes_1:
         plate.add_support(nodes_collection[node], "Fixed")
-
     '''
     for node in fixed_nodes_2:
         plate.add_support(nodes_collection[node], "Fixed")
-    '''
-    
+    '''  
+    #TEMPORARILY COMMENTING OUT THE CODE
+
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 300000, "x")
     solver_run(plate)
 
-    #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
-    #post_proc.plot_displ_convergance()
+    post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
+    post_proc.plot_displ_convergance()
 
     strain_en = plate.strain_energy_calc()
     strain_en_list.append(strain_en)

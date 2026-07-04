@@ -250,9 +250,7 @@ class postprocessor():
         self.mesh_size = mesh_size
 
     def plot_displ_convergance(self):
-        
         fig, ax = plt.subplots(figsize = (10, 8))
-
         scale = self.scale
 
         for el in self.model.all_elements:
