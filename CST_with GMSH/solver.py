@@ -94,6 +94,8 @@ class Solver():
         self.fixed_dofs = []
         self.plot_data_backpack = []
         self.von_mises_backpack = []
+        self.reaction_x = []
+        self.reaction_y = []
     
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
@@ -220,17 +222,37 @@ class Solver():
                 fx = self.F_reactions[n.dofs[0]]
                 fy = self.F_reactions[n.dofs[1]]
                 print(f"{n.id:<6} {fx:<12.3f} {fy:<12.3f}")
+                self.reaction_x.append(fx)
+                self.reaction_y.append(fy)
+        
+        print(f"\n Reaction total in x: {np.sum(self.reaction_x)} \n Reaction total in y: {np.sum(self.reaction_y)}")
     
+    def strain_energy_calc(self):
+        strain_energy = 0.5 * self.U_global.T @ self.K_system @ self.U_global
+        return strain_energy 
+    
+    def max_displacement_calc(self):
+        ux = self.U_global[0::2]
+        uy = self.U_global[1::2]
+
+        u_all = np.sqrt(ux**2 + uy**2)
+        um = np.max(u_all)
+        return um
+        
+def solver_run(model):
+    model.displ_calc()
+    model.calc_reac()
+
 class postprocessor():
-    def __init__(self, solved_model, scale):
+    def __init__(self, solved_model, scale, mesh_size):
         self.model = solved_model
         self.scale = scale
+        self.mesh_size = mesh_size
 
-    def plot_2d(self):
-        self.model.displ_calc()
-        self.model.calc_reac()
+    def plot_displ_convergance(self):
         
-        fig, ax = plt.subplots(figsize=(10, 8))
+        fig, ax = plt.subplots(figsize = (10, 8))
+
         scale = self.scale
 
         for el in self.model.all_elements:
@@ -267,12 +289,48 @@ class postprocessor():
                 clr = (color_ratio, 0, 1-color_ratio)
             
             ax.fill(x_def, y_def, color = clr, alpha=0.85, edgecolor="black", linewidth=0.001)
+            
 
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
         ax.set_ylabel('Global Y')
-        ax.set_title(f'CST Deformed Shape (Scale: {scale}x)')
+        ax.set_title(f'CST Deformed Shape (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
         ax.grid(True, linestyle=':')
-        
         plt.show()
 
+def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
+        
+    fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize = (10, 8))
+
+    ax1.invert_xaxis()
+    ax1.plot(mesh_list, max_displ_list)
+
+    ax2.invert_xaxis()
+    ax2.plot(mesh_list, strain_energy)
+
+    i = 1
+    percent_change_list = []
+    while not i > len(strain_energy)-1:
+        percent_change = 100*(strain_energy[i] - strain_energy[i-1])/strain_energy[i-1]
+        percent_change_list.append(percent_change)
+        i += 1
+    
+    iteration_count = [i for i in range(len(strain_energy)-1)]
+
+    ax3.plot(iteration_count, percent_change_list)
+
+    ax1.set_xlabel('Mesh Size')
+    ax1.set_ylabel('Max displacement')
+    ax1.set_title(f'Convergance plot (Max Displacement)')
+    ax1.grid(True, linestyle=':')
+    ax2.set_xlabel('Mesh Size')
+    ax2.set_ylabel('Strain Energy')
+    ax2.set_title(f'Convergance plot (Strain energy)')
+    ax2.grid(True, linestyle=':')
+    ax3.set_xlabel('Iteration')
+    ax3.set_ylabel("change in strain energy (%)")
+    ax3.set_title(f'Convergance plot (% Strain energy change)')
+    ax3.grid(True, linestyle=':')
+
+    plt.show()
+            

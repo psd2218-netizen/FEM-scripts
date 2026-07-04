@@ -1,28 +1,27 @@
 from solver import *
 import gmsh
 
-plate = Solver() #Add a wee name just to use as the analysis object throughout the code
-
 gmsh.initialize()
 gmsh.clear()
 draw = gmsh.model.occ()
 
 #Add the geometric details in this section. More or less the CAD part of things
-L = 5
-W = 2
+L = 1
+W = 1
+mesh_size_list = [0.6, 0.5, 0.4, 0.3, 0.25, 0.125, 0.0625, 0.03125, 0.0165125, 0.00825675] 
 
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-circ1 = draw.add_disk(L/2, W/4, 0, 0.4, 0.4)
-circ2 = draw.add_disk(L/2, 3*W/4, 0, 0.4, 0.4)
-circ3 = draw.add_disk(L/3, W/2, 0, 0.4, 0.4)
-circ4 = draw.add_disk(2*L/3, W/2, 0, 0.4, 0.4)
+#circ1 = draw.add_disk(L/2, W/2, 0, 0.2, 0.2)
+#circ2 = draw.add_disk(L/2, 3*W/4, 0, 0.1, 0.1)
+#circ3 = draw.add_disk(L/3, W/2, 0, 0.4, 0.4)
+#circ4 = draw.add_disk(2*L/3, W/2, 0, 0.4, 0.4)
 
-Items_to_cut = [(2, circ1), (2, circ2), (2, circ3), (2, circ4)]
+Items_to_cut = []
 Base_metal = [(2,rect)]
 
-part, _ = draw.cut(Base_metal, Items_to_cut)
+part = Base_metal
 part_tag = [tag for dim, tag in part]
 
 #The geometry section ends here
@@ -47,71 +46,92 @@ fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_grou
 fixed_group_tags_2 = gmsh.model.add_physical_group(1, right_tags, -1, "Fixed_group")
 fixed_group_tags = fixed_group_tags_1
 
-loaded_side_tags = gmsh.model.addPhysicalGroup(1, top_tags, -1, "Loaded_group")
+loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
 surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 
 all_points = gmsh.model.getEntities(0)
 
 #Grouping ends
-
+strain_en_list = []
+displ_list = []
 #MESHING START
 
-gmsh.model.mesh.set_size(all_points, 0.04) #Add the necessary mesh size here
-gmsh.model.mesh.generate(2)
-nodes = gmsh.model.mesh.get_nodes()
-all_elements = gmsh.model.mesh.get_elements(2)
+def build_and_solve_model(mesh_size):
 
-#MESHING ENDS
+    plate = Solver() #Add a wee name just to use as the analysis object throughout the code
 
-#Some necessary backpack initialisations
-nodes_collection = {}
-node_conn = []
+    gmsh.model.mesh.clear()
+    gmsh.model.mesh.set_size(all_points, mesh_size) #Add the necessary mesh size here
+    gmsh.model.mesh.generate(2)
+    nodes = gmsh.model.mesh.get_nodes()
+    all_elements = gmsh.model.mesh.get_elements(2)
 
-#Enter material details and plate thk
-moc = "Steel" 
-t = 0.01
+    #MESHING ENDS
 
+    #Some necessary backpack initialisations
+    nodes_collection = {}
+    node_conn = []
+    strain_en_lisy = []
 
-nodes_index, nodes_loc_flat, _ = nodes
-nodes_loc = np.reshape(nodes_loc_flat, (-1, 3))
+    #Enter material details and plate thk
+    moc = "Steel" 
+    t = 0.01
 
-for i in range(len(nodes_loc)):
-    node_of_interest = nodes_loc[i]
-    n = cst_element_node(nodes_index[i], node_of_interest[0], node_of_interest[1])
-    plate.add_node(n)
-    nodes_collection[nodes_index[i]] = n
+    nodes_index, nodes_loc_flat, _ = nodes
+    nodes_loc = np.reshape(nodes_loc_flat, (-1, 3))
 
-_, _, elements_conn_flat = all_elements
-elements_conn = np.reshape(elements_conn_flat, (-1, 3))
+    for i in range(len(nodes_loc)):
+        node_of_interest = nodes_loc[i]
+        n = cst_element_node(nodes_index[i], node_of_interest[0], node_of_interest[1])
+        plate.add_node(n)
+        nodes_collection[nodes_index[i]] = n
 
-for i in range(len(elements_conn)):
-    nid1, nid2, nid3 = elements_conn[i][0], elements_conn[i][1], elements_conn[i][2]
-    nl, nm, nn = nodes_collection[nid1], nodes_collection[nid2], nodes_collection[nid3]
-    n = (nl, nm, nn, moc, t)
-    node_conn.append(n)
+    _, _, elements_conn_flat = all_elements
+    elements_conn = np.reshape(elements_conn_flat, (-1, 3))
 
-plate.add_elements(node_conn)
+    for i in range(len(elements_conn)):
+        nid1, nid2, nid3 = elements_conn[i][0], elements_conn[i][1], elements_conn[i][2]
+        nl, nm, nn = nodes_collection[nid1], nodes_collection[nid2], nodes_collection[nid3]
+        n = (nl, nm, nn, moc, t)
+        node_conn.append(n)
 
-fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_1)
-fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_2)
-loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
+    plate.add_elements(node_conn)
 
-#ADD LOADS AND BCs HERE
+    fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_1)
+    #fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_2)
+    loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
-load = -3000000
-load_per_node = load / len(loaded_nodes)
+    #ADD LOADS AND BCs HERE
 
-for node in loaded_nodes:
-    plate.apply_ptload_ptmoment(nodes_collection[node], "y", load_per_node)
+    load = 50000
+    load_per_node = load / len(loaded_nodes)
 
-for node in fixed_nodes_1:
-    plate.add_support(nodes_collection[node], "Fixed")
+    for node in loaded_nodes:
+        plate.apply_ptload_ptmoment(nodes_collection[node], "x", load_per_node)
 
-for node in fixed_nodes_2:
-    plate.add_support(nodes_collection[node], "Fixed")
+    for node in fixed_nodes_1:
+        plate.add_support(nodes_collection[node], "Fixed")
 
-gmsh.fltk.run()
+    '''
+    for node in fixed_nodes_2:
+        plate.add_support(nodes_collection[node], "Fixed")
+    '''
+    
+    solver_run(plate)
+
+    #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
+    #post_proc.plot_displ_convergance()
+
+    strain_en = plate.strain_energy_calc()
+    strain_en_list.append(strain_en)
+
+    max_disp = plate.max_displacement_calc()
+    displ_list.append(max_disp)
+
+for mesh_size in mesh_size_list:
+    build_and_solve_model(mesh_size)
+
+print(strain_en_list)
+mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
+
 gmsh.finalize()
-
-post_proc = postprocessor(plate, scale=2) #Add the deformation scale here under "Scale"
-post_proc.plot_2d()
