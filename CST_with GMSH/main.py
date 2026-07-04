@@ -162,8 +162,8 @@ def build_and_solve_model(mesh_size):
     apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 300000, "x")
     solver_run(plate)
 
-    post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
-    post_proc.plot_displ_convergance()
+    #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
+    #post_proc.plot_displ_convergance()
 
     strain_en = plate.strain_energy_calc()
     strain_en_list.append(strain_en)
