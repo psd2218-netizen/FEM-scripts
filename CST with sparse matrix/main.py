@@ -6,19 +6,19 @@ gmsh.clear()
 draw = gmsh.model.occ()
 
 #Add the geometric details in this section. More or less the CAD part of things
-L = 1
+L = 2
 W = 1
-mesh_size_list = [0.6, 0.5, 0.4, 0.3, 0.25, 0.125, 0.0625, 0.03125, 0.0165125, 0.00825675, 0.004128] 
+mesh_size_list = [0.6, 0.5, 0.4, 0.3, 0.25, 0.125, 0.0625, 0.03125, 0.0165125, 0.00825675, .006] 
 
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-circ1 = draw.add_disk(L/2, W/2, 0, 0.2, 0.2)
-#circ2 = draw.add_disk(L/2, 3*W/4, 0, 0.1, 0.1)
+circ1 = draw.add_disk(L/3, W/2, 0, 0.1, 0.1)
+circ2 = draw.add_disk(2*L/3, W/2, 0, 0.1, 0.1)
 #circ3 = draw.add_disk(L/3, W/2, 0, 0.4, 0.4)
 #circ4 = draw.add_disk(2*L/3, W/2, 0, 0.4, 0.4)
 
-Items_to_cut = [(2, circ1)]
+Items_to_cut = [(2, circ1), (2, circ2)]
 Base_metal = [(2,rect)]
 
 part, _ = draw.cut(Base_metal, Items_to_cut)
@@ -159,7 +159,7 @@ def build_and_solve_model(mesh_size):
     '''  
     #TEMPORARILY COMMENTING OUT THE CODE
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 300000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 900000, "x")
     solver_run(plate)
 
     #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -232,7 +232,7 @@ def build_and_show(mesh_size):
     '''  
     #TEMPORARILY COMMENTING OUT THE CODE
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 300000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 900000, "x")
     solver_run(plate)
 
     post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -250,6 +250,6 @@ for mesh_size in mesh_size_list:
 print(strain_en_list)
 mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
 
-build_and_show(0.03125)
+build_and_show(0.00825)
 
 gmsh.finalize()
