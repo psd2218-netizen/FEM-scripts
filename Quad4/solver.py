@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import spsolve
 
-class cst_element_node():
+class node_class():
     dof = 2
     def __init__(self, node_id, x, y):
         self.x = x
@@ -32,47 +32,88 @@ class material():
         mu_moc = {"Steel": 0.3 , "Aluminium": 0.3 , "Wood": 0.1}
         mu = mu_moc[self.moc]
         return mu
+    
+    def D_matrix(self):
+        self.mu = self.poissons_ratio()
+        self.E = self.Young_mod_val()
+        D = (self.E/(1-self.mu**2))*(np.array([(1, self.mu, 0), (self.mu, 1, 0), (0, 0, (1-self.mu)*0.5)]))
+        return D
 
-class cst_element():
-    def __init__(self, node_l, node_n, node_m, moc, t):
+
+class quad4_element():
+    members = 4
+    def __init__(self, node_l, node_n, node_m, node_o, moc, t):
         self.l = node_l
         self.n = node_n
         self.m = node_m
+        self.o = node_o
         self.t = t
-        self.xl, self.yl, self.xn, self.yn, self.xm, self.ym = self.l.x, self.l.y, self.n.x, self.n.y, self.m.x, self.m.y
+        self.x = [self.l.x, self.n.x, self.m.x, self.o.x]
+        self.y = [self.l.y, self.n.y, self.m.y, self.o.y]
         self.moc = moc
-        self.E = material(self.moc).Young_mod_val()
-        self.mu = material(self.moc).poissons_ratio()
 
-    def stiffness_matrix(self):
-        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
-        A = abs((np.linalg.det(node_array))/2)
-
-        #B matrix calcs
-        b1 = self.yn - self.ym
-        b2 = self.ym - self.yl
-        b3 = self.yl - self.yn
-        g1 = self.xm - self.xn
-        g2 = self.xl - self.xm
-        g3 = self.xn - self.xl
-        self.B = (1/(2*A))*np.array([(b1, 0, b2, 0, b3, 0), (0, g1, 0, g2, 0, g3), (g1, b1, g2, b2, g3, b3)])
-
-        #D matrix calcs
-        self.D = (self.E/(1-self.mu**2))*(np.array([(1, self.mu, 0), (self.mu, 1, 0), (0, 0, (1-self.mu)*0.5)]))
-
-        self.k = self.t * A * self.B.T @ self.D @ self.B
-        return self.k
+        #The gaussian points with weights
+        p = 1/math.sqrt(3)
+        w1, w2, w3, w4 = 1, 1, 1, 1
+        self.gp = [(-p, -p, w1), (p, -p, w2), (p, p, w3), (-p, p, w4)]
     
+    def shape_functions(self, eta, phi):
+        N = 0.25*np.array([(1-eta)*(1-phi), (1+eta)*(1-phi), (1+eta)*(1+phi), (1-eta)*(1+phi)])
+        return N
+
+    def der_of_shape_func(self, eta, phi):
+        dn_deta = 0.25*np.array([-1*(1-phi), (1-phi), (1+phi), -1*(1+phi)])
+        dn_dphi = 0.25*np.array([-1*(1-eta), -1*(1+eta), (1+eta), (1-eta)])
+        return dn_deta, dn_dphi
+
+    def jacobian_invJ_detJ(self, eta, phi):
+        dn_deta, dn_dphi = self.der_of_shape_func(eta, phi)
+        J = np.array([(np.dot(dn_deta, self.x), np.dot(dn_dphi, self.x)), (np.dot(dn_deta, self.y), np.dot(dn_dphi, self.y))])
+        inv_J = np.linalg.inv(J)
+        det_J = np.linalg.det(J)
+        return J, inv_J, det_J
+    
+    def B_matrix(self, eta, phi):
+        
+        _, inv_J, _ = self.jacobian_invJ_detJ(eta, phi)
+        dn_deta, dn_dphi = self.der_of_shape_func(eta, phi)
+        
+        dN_dx_dN_dy = inv_J @ np.vstack((dn_deta, dn_dphi))
+        dNx = dN_dx_dN_dy[0]
+        dNy = dN_dx_dN_dy[1]
+
+        B = np.array([(dNx[0], 0, dNx[1], 0, dNx[2], 0, dNx[3], 0), (0, dNy[0], 0, dNy[1], 0, dNy[2], 0, dNy[3]), (dNy[0], dNx[0], dNy[1], dNx[1], dNy[2], dNx[2], dNy[3], dNx[3])])
+        return B
+    
+    def stiffness_matrix(self):
+
+        self.D = material(self.moc).D_matrix()
+
+        self.k = np.zeros((8,8))
+        for (eta, phi, w) in self.gp:
+            _, _, det_J = self.jacobian_invJ_detJ(eta, phi)
+            if det_J <= 0:
+                raise ValueError("Negative Jacobian")
+            B = self.B_matrix(eta, phi)
+            k_in = B.T @ self.D @ B * det_J * self.t
+            self.k += w*k_in
+        
+        return self.k
+
     def von_mises_calc(self, U_global):
         self.U_global = U_global        
-        u_e = np.zeros(6)
-        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
-        stress_vector = self.D @ self.B @ u_e
-
-        n1, n2, t = stress_vector
-
-        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
-        return von_mises
+        u_e = np.zeros(node_class.dof*quad4_element.members)
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5], u_e[6], u_e[7] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]], self.U_global[self.o.dofs[0]], self.U_global[self.o.dofs[1]]
+        von_mises = []
+        
+        for (eta, phi, w) in self.gp:
+            B = self.B_matrix(eta, phi)
+            stress_vector = self.D @ B @ u_e
+            n1, n2, t = stress_vector
+            vms = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+            von_mises.append(vms)
+        
+        return max(von_mises)
 
 class Solver():
     def __init__(self):
@@ -87,24 +128,24 @@ class Solver():
     def add_node(self, nodes):
         self.all_nodes.append(nodes)
         self.num_nodes = len(self.all_nodes)
-        self.all_loads = np.zeros((self.num_nodes*cst_element_node.dof))
-        self.U_global = np.zeros((self.num_nodes*cst_element_node.dof))
+        self.all_loads = np.zeros((self.num_nodes*node_class.dof))
+        self.U_global = np.zeros((self.num_nodes*node_class.dof))
 
     def add_elements(self, node_conn):
-        for node_l, node_n, node_m, moc, t in node_conn:
-            el = cst_element(node_l, node_n, node_m, moc, t)
+        for node_l, node_n, node_m, node_o, moc, t in node_conn:
+            el = quad4_element(node_l, node_n, node_m, node_o, moc, t)
             self.all_elements.append(el)
         return self.all_elements
     
-    def add_support(self, node, support_type):
-        BC_node = node
+    def add_support(self, node_placeholder, support_type):
+        BC_node = node_placeholder
         type = support_type
-        support_types = {"Fixed": (1, 1,), 
+        support_types = {"Fixed": (1, 1), 
                  "Roller": (0, 1), 
                  "Random": (0, 1, 1, 0, 0, 0)
                  }
         applicable_BC_node_dofs = BC_node.dofs
-        for i in range (2):
+        for i in range (node_class.dof):
             if support_types[type][i] != 0:
                 restrain_dof = applicable_BC_node_dofs[i]
                 self.fixed_dofs.append(restrain_dof)
@@ -130,10 +171,11 @@ class Solver():
             node_l_dofs = element.l.dofs
             node_n_dofs = element.n.dofs
             node_m_dofs = element.m.dofs
-            total_dofs = node_l_dofs + node_n_dofs + node_m_dofs
+            node_o_dofs = element.o.dofs
+            total_dofs = node_l_dofs + node_n_dofs + node_m_dofs + node_o_dofs
             element_stiffness = element.stiffness_matrix()
-            for i in range(6):
-                for j in range(6):
+            for i in range(node_class.dof*quad4_element.members):
+                for j in range(node_class.dof*quad4_element.members):
                     self.K_system[total_dofs[i], total_dofs[j]] += element_stiffness[i, j]
         return self.K_system
     
@@ -192,25 +234,28 @@ class postprocessor():
         scale = self.scale
 
         for el in self.model.all_elements:
-            x_orig = [el.l.x, el.n.x, el.m.x, el.l.x]
-            y_orig = [el.l.y, el.n.y, el.m.y, el.l.y]
+            x_orig = el.x + [el.x[0]]
+            y_orig = el.y + [el.y[0]]
             
             ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
 
             ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
             ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
             ux_m, uy_m = self.model.U_global[el.m.dofs[0]], self.model.U_global[el.m.dofs[1]]
+            ux_o, uy_o = self.model.U_global[el.o.dofs[0]], self.model.U_global[el.o.dofs[1]]
             
             x_def = [
                 el.l.x + ux_l * scale, 
                 el.n.x + ux_n * scale, 
                 el.m.x + ux_m * scale, 
+                el.o.x + ux_o * scale,
                 el.l.x + ux_l * scale
             ]
             y_def = [
                 el.l.y + uy_l * scale, 
                 el.n.y + uy_n * scale, 
                 el.m.y + uy_m * scale, 
+                el.o.y + uy_o * scale,
                 el.l.y + uy_l * scale
             ]
             
@@ -230,7 +275,7 @@ class postprocessor():
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
         ax.set_ylabel('Global Y')
-        ax.set_title(f'CST Deformed Shape (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        ax.set_title(f'Deformed Shape (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
         ax.grid(True, linestyle=':')
         plt.show()
 
