@@ -8,21 +8,21 @@ draw = gmsh.model.occ()
 #Add the geometric details in this section. More or less the CAD part of things
 L = 2
 W = 1
-mesh_size_list = [0.32, 0.3, 0.2, 0.1, 0.08, 0.06, 0.03, 0.02, 0.01] 
+mesh_size_list = [0.06, 0.05, 0.04, 0.03, 0.02, 0.01, 0.008, 0.006] 
 
 resol = min(L, W)/100
 
 rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-#circ1 = draw.add_disk(L/3, W/2, 0, 0.25, 0.25)
+#rect_2 = draw.add_rectangle(0, W/2-0.05, 0, L/3, 0.1, -1, 0 )
+circ1 = draw.add_disk(L/3, W/2, 0, 0.15, 0.15)
 #circ2 = draw.add_disk(2*L/3, W/2, 0, 0.25, 0.25)
 #circ3 = draw.add_disk(L/2, W/3, 0, 0.25, 0.25)
 #circ4 = draw.add_disk(L/2, 2*W/3, 0, 0.25, 0.25)
 
-#Items_to_cut = [(2, circ1), (2, circ2), (2, circ3), (2, circ4)]
-part = [(2,rect)]
+Base_metal = [(2, rect)]
+Items_to_cut = [ (2, circ1)]
 
-
-#part, _ = draw.cut(Base_metal, Items_to_cut)
+part, _ = draw.cut(Base_metal, Items_to_cut)
 part_tag = [tag for dim, tag in part]
 
 #The geometry section ends here
@@ -149,7 +149,7 @@ def build_and_solve_model(mesh_size):
     plate.add_elements(node_conn)
 
     fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_1)
-    #fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_2)
+    fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
     loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
     #ADD LOADS AND BCs HERE
@@ -162,13 +162,11 @@ def build_and_solve_model(mesh_size):
     '''
     for node in fixed_nodes_1:
         plate.add_support(nodes_collection[node], "Fixed")
-    '''
+    
     for node in fixed_nodes_2:
-        plate.add_support(nodes_collection[node], "Fixed")
-    '''  
-    #TEMPORARILY COMMENTING OUT THE CODE
+        plate.add_support(nodes_collection[node], "Roller")
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "y")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 450000, "x")
     solver_run(plate)
 
     #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -227,7 +225,7 @@ def build_and_show(mesh_size):
     plate.add_elements(node_conn)
 
     fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_1)
-    #fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, fixed_group_tags_2)
+    fixed_nodes_2, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
     loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
 
     #ADD LOADS AND BCs HERE
@@ -240,13 +238,11 @@ def build_and_show(mesh_size):
     '''
     for node in fixed_nodes_1:
         plate.add_support(nodes_collection[node], "Fixed")
-    '''
-    for node in fixed_nodes_2:
-        plate.add_support(nodes_collection[node], "Fixed")
-    '''  
-    #TEMPORARILY COMMENTING OUT THE CODE
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "y")
+    for node in fixed_nodes_2:
+        plate.add_support(nodes_collection[node], "Roller")
+
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 450000, "x")
     solver_run(plate)
 
     post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -264,6 +260,6 @@ for mesh_size in mesh_size_list:
 print(strain_en_list)
 mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
 
-build_and_show(0.03)
+build_and_show(0.01)
 
 gmsh.finalize()

@@ -68,7 +68,7 @@ class quad4_element():
 
     def jacobian_invJ_detJ(self, eta, phi):
         dn_deta, dn_dphi = self.der_of_shape_func(eta, phi)
-        J = np.array([(np.dot(dn_deta, self.x), np.dot(dn_dphi, self.x)), (np.dot(dn_deta, self.y), np.dot(dn_dphi, self.y))])
+        J = np.array([(np.dot(dn_deta, self.x), np.dot(dn_dphi, self.x)), (np.dot(dn_deta, self.y), np.dot(dn_dphi, self.y))]).T
         inv_J = np.linalg.inv(J)
         det_J = np.linalg.det(J)
         return J, inv_J, det_J
@@ -100,20 +100,29 @@ class quad4_element():
         
         return self.k
 
-    def von_mises_calc(self, U_global):
+    def von_mises_calc_principle_stress_shear_stress_recovery(self, U_global):
         self.U_global = U_global        
         u_e = np.zeros(node_class.dof*quad4_element.members)
         u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5], u_e[6], u_e[7] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]], self.U_global[self.o.dofs[0]], self.U_global[self.o.dofs[1]]
         von_mises = []
+        sigma_1 = []
+        sigma_2 = []
+        tau = []
         
         for (eta, phi, w) in self.gp:
             B = self.B_matrix(eta, phi)
             stress_vector = self.D @ B @ u_e
             n1, n2, t = stress_vector
             vms = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+            s1 = 0.5*(n1+n2) + math.sqrt(0.25*(n1-n2)**2 + t**2)
+            s2 = 0.5*(n1+n2) - math.sqrt(0.25*(n1-n2)**2 + t**2)
+            st = 0.5*(n1-n2)
             von_mises.append(vms)
+            sigma_1.append(s1)
+            sigma_2.append(s2)
+            tau.append(st)
         
-        return max(von_mises)
+        return [max(von_mises), abs(max(sigma_1)), abs(max(sigma_2)), abs(max(tau))]
 
 class Solver():
     def __init__(self):
@@ -230,53 +239,83 @@ class postprocessor():
         self.mesh_size = mesh_size
 
     def plot_displ_convergance(self):
-        fig, ax = plt.subplots(figsize = (10, 8))
+        fig, ax_iden = plt.subplots(2, 2, figsize = (10, 8))
+        ax = ax_iden[0, 0]
+        axp1 = ax_iden[0, 1]
+        axp2 = ax_iden[1, 0]
+        axt = ax_iden[1, 1]
         scale = self.scale
 
-        for el in self.model.all_elements:
-            x_orig = el.x + [el.x[0]]
-            y_orig = el.y + [el.y[0]]
-            
-            ax.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
+        def plotter(plot_axis, stress_dict_ref):
 
-            ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
-            ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
-            ux_m, uy_m = self.model.U_global[el.m.dofs[0]], self.model.U_global[el.m.dofs[1]]
-            ux_o, uy_o = self.model.U_global[el.o.dofs[0]], self.model.U_global[el.o.dofs[1]]
-            
-            x_def = [
-                el.l.x + ux_l * scale, 
-                el.n.x + ux_n * scale, 
-                el.m.x + ux_m * scale, 
-                el.o.x + ux_o * scale,
-                el.l.x + ux_l * scale
-            ]
-            y_def = [
-                el.l.y + uy_l * scale, 
-                el.n.y + uy_n * scale, 
-                el.m.y + uy_m * scale, 
-                el.o.y + uy_o * scale,
-                el.l.y + uy_l * scale
-            ]
-            
-            von_mises_stress = el.von_mises_calc(self.model.U_global)
-            Ys = material(el.moc).yield_stress()
+            for el in self.model.all_elements:
 
-            color_ratio = min(1, von_mises_stress/Ys)
+                recovered_stress = el.von_mises_calc_principle_stress_shear_stress_recovery(self.model.U_global) #{0:"von_mises_stress", 1: "principle_1", 2: "principle_2", 3: "shear"}
+                Ys = material(el.moc).yield_stress()
+                
+                x_orig = el.x + [el.x[0]]
+                y_orig = el.y + [el.y[0]]
+                
+                plot_axis.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
 
-            if von_mises_stress >= Ys:
-                clr = (0, 1, 0)
-            else: 
-                clr = (color_ratio, 0, 1-color_ratio)
-            
-            ax.fill(x_def, y_def, color = clr, alpha=0.85, edgecolor="black", linewidth=0.001)
-            
+                ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
+                ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
+                ux_m, uy_m = self.model.U_global[el.m.dofs[0]], self.model.U_global[el.m.dofs[1]]
+                ux_o, uy_o = self.model.U_global[el.o.dofs[0]], self.model.U_global[el.o.dofs[1]]
+                
+                x_def = [
+                    el.l.x + ux_l * scale, 
+                    el.n.x + ux_n * scale, 
+                    el.m.x + ux_m * scale, 
+                    el.o.x + ux_o * scale,
+                    el.l.x + ux_l * scale
+                ]
+                y_def = [
+                    el.l.y + uy_l * scale, 
+                    el.n.y + uy_n * scale, 
+                    el.m.y + uy_m * scale, 
+                    el.o.y + uy_o * scale,
+                    el.l.y + uy_l * scale
+                ]
+                
+                color_ratio = min(1, recovered_stress[stress_dict_ref]/Ys)
+
+                if recovered_stress[stress_dict_ref] >= Ys:
+                    clr = (0, 1, 0)
+                else: 
+                    clr = (color_ratio, 0, 1-color_ratio)
+                
+                plot_axis.fill(x_def, y_def, color = clr, alpha=0.85, edgecolor="black", linewidth=0.001)
+
+        plotter(ax, 0)
+        plotter(axp1, 1)
+        plotter(axp2, 2)
+        plotter(axt, 3)
 
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
         ax.set_ylabel('Global Y')
-        ax.set_title(f'Deformed Shape (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        ax.set_title(f'Von mises contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
         ax.grid(True, linestyle=':')
+
+        axp1.set_aspect('equal')
+        axp1.set_xlabel('Global X')
+        axp1.set_ylabel('Global Y')
+        axp1.set_title(f'Principle stress 1 contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axp1.grid(True, linestyle=':')
+
+        axp2.set_aspect('equal')
+        axp2.set_xlabel('Global X')
+        axp2.set_ylabel('Global Y')
+        axp2.set_title(f'Principle stress 2 contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axp2.grid(True, linestyle=':')
+
+        axt.set_aspect('equal')
+        axt.set_xlabel('Global X')
+        axt.set_ylabel('Global Y')
+        axt.set_title(f'Shear stress contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axt.grid(True, linestyle=':')
+
         plt.show()
 
 def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
