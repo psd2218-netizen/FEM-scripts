@@ -168,7 +168,7 @@ def build_and_solve_model(mesh_size):
     '''  
     #TEMPORARILY COMMENTING OUT THE CODE
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 1500000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "y")
     solver_run(plate)
 
     #post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -246,7 +246,7 @@ def build_and_show(mesh_size):
     '''  
     #TEMPORARILY COMMENTING OUT THE CODE
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, 1500000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "y")
     solver_run(plate)
 
     post_proc = postprocessor(plate, scale = 100, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
