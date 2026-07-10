@@ -8,7 +8,7 @@ draw = gmsh.model.occ()
 #Add the geometric details in this section. More or less the CAD part of things
 L = 2
 W = 1
-mesh_size_list = [0.8, 0.4, 0.2, 0.1, 0.08, 0.06]
+mesh_size_list = [0.2, 0.15, 0.1, 0.09, 0.08, 0.06, 0.05, 0.04]
 
 resol = min(L, W)/100
 
@@ -50,8 +50,6 @@ fixed_group_tags = fixed_group_tags_1
 
 loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
 surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
-
-all_points = gmsh.model.getEntities(0)
 
 #EXPLICIT COMMANDS TO GIVE ME QUAD4 INSTEAD OF CST
 gmsh.model.mesh.setRecombine(2, rect)
@@ -108,6 +106,7 @@ def build_and_solve_model(mesh_size):
     plate = Solver() #Add a wee name just to use as the analysis object throughout the code
 
     gmsh.model.mesh.clear()
+    all_points = gmsh.model.getEntities(0)
     gmsh.model.mesh.set_size(all_points, mesh_size) #Add the necessary mesh size here
     
     gmsh.model.mesh.generate(2)
@@ -183,6 +182,7 @@ def build_and_show(mesh_size):
     plate = Solver() #Add a wee name just to use as the analysis object throughout the code
 
     gmsh.model.mesh.clear()
+    all_points = gmsh.model.getEntities(0)
     gmsh.model.mesh.set_size(all_points, mesh_size) #Add the necessary mesh size here
     
     gmsh.model.mesh.generate(2)

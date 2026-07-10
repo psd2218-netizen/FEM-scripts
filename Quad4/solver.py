@@ -339,6 +339,10 @@ def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
 
     ax3.plot(iteration_count, percent_change_list)
 
+    ax1.ticklabel_format(useOffset=False, style='plain')
+    ax2.ticklabel_format(useOffset=False, style='plain')
+    ax3.ticklabel_format(useOffset=False, style='plain')
+    
     ax1.set_xlabel('Mesh Size')
     ax1.set_ylabel('Max displacement')
     ax1.set_title(f'Convergance plot (Max Displacement)')
