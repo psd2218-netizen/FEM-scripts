@@ -122,7 +122,7 @@ class quad4_element():
             sigma_2.append(s2)
             tau.append(st)
         
-        return [max(von_mises), abs(max(sigma_1)), abs(max(sigma_2)), abs(max(tau))]
+        return [np.mean(von_mises), abs(np.mean(sigma_1)), abs(np.mean(sigma_2)), abs(np.mean(tau))]
 
 class Solver():
     def __init__(self):
