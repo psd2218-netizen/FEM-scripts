@@ -8,7 +8,7 @@ draw = gmsh.model.occ()
 #Add the geometric details in this section. More or less the CAD part of things
 L = 2
 W = 1
-mesh_size_list = [0.2, 0.15, 0.1, 0.09, 0.08, 0.06, 0.05, 0.04]
+mesh_size_list = [0.2, 0.15, 0.1, 0.09, 0.08, 0.06, 0.05, 0.04, 0.02]
 
 resol = min(L, W)/100
 
@@ -54,7 +54,7 @@ surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 #EXPLICIT COMMANDS TO GIVE ME QUAD4 INSTEAD OF CST
 gmsh.model.mesh.setRecombine(2, rect)
 gmsh.option.setNumber("Mesh.RecombineAll", 1)
-gmsh.option.setNumber("Mesh.Algorithm", 11)
+gmsh.option.setNumber("Mesh.Algorithm", 8)
 gmsh.option.setNumber("Mesh.RecombinationAlgorithm", 1)
 gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 1)
 
@@ -168,7 +168,7 @@ def build_and_solve_model(mesh_size):
         plate.add_support(nodes_collection[node], "Roller")
     '''
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -75000, "y")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "x")
     solver_run(plate)
 
     strain_en = plate.strain_energy_calc()
@@ -242,7 +242,7 @@ def build_and_show(mesh_size):
     for node in fixed_nodes_2:
         plate.add_support(nodes_collection[node], "Roller")
     '''
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -75000, "y")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "x")
     solver_run(plate)
 
     post_proc = postprocessor(plate, scale = 50, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -260,6 +260,6 @@ for mesh_size in mesh_size_list:
 print(strain_en_list)
 mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
 
-build_and_show(0.1)
+build_and_show(0.06)
 
 gmsh.finalize()
