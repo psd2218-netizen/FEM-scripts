@@ -1,6 +1,5 @@
 import numpy as np
 import math
-import matplotlib.pyplot as plt
 from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import spsolve
 from material import material
@@ -233,4 +232,3 @@ def apply_uniform_edge_load(plate_model, nodes_dict, loaded_node_tags, total_loa
 def solver_run(model):
     model.displ_calc()
     model.calc_reac()
-

@@ -2,44 +2,11 @@ from preprocessor import *
 from solver import *
 from postprocessor import *
 
-#Add the geometric details in this section. More or less the CAD part of things
-L = 2
-W = 1
-mesh_size_list = [0.2, 0.15, 0.1, 0.09, 0.08, 0.06, 0.05, 0.04, 0.02]
+mesher_init()
 
-resol = min(L, W)/100
+mesh_size_list = [20, 10, 5, 2.5]
 
-rect = draw.add_rectangle(0, 0, 0, L, W, -1, 0)
-rect_2 = draw.add_rectangle(0, W/2-0.05, 0, L/3, 0.05, -1, 0 )
-circ1 = draw.add_disk(L/3, W/2, 0, 0.15, 0.15)
-circ2 = draw.add_disk(2*L/3, W/2, 0, 0.25, 0.25)
-circ3 = draw.add_disk(L/2, W/3, 0, 0.25, 0.25)
-circ4 = draw.add_disk(L/2, 2*W/3, 0, 0.25, 0.25)
-
-Base_metal = [(2, rect)]
-Items_to_cut = [(2, rect_2), (2, circ1), (2, circ2), (2, circ3), (2, circ4)]
-
-part, _ = draw.cut(Base_metal, Items_to_cut)
-part_tag = [tag for dim, tag in part]
-
-#The geometry section ends here
-
-draw.synchronize()
-print(part_tag)
-
-#Defining tags, grouping and adding them onto relevant physical groups
-
-left_edge = gmsh.model.getEntitiesInBoundingBox(-resol, -resol, -resol, resol, W+resol, resol, 1)
-left_tags = [tag for dim, tag in left_edge]
-
-right_edge = gmsh.model.getEntitiesInBoundingBox(L-resol,-resol, -resol, L+resol, W+resol, resol, 1)
-right_tags = [tag for dim, tag in right_edge]
-
-top_edge = gmsh.model.getEntitiesInBoundingBox(-resol, W-resol, -resol, L+resol, W+resol, resol)
-top_tags = [tag for dim, tag in top_edge]
-
-bottom_edge = gmsh.model.getEntitiesInBoundingBox(-resol, -resol, -resol, L+resol, W+resol, resol)
-bottom_tags = [tag for dim, tag in bottom_edge]
+part_tag, left_tags, right_tags, top_tags, bottom_tags = model_to_mesh("plate with hole", "2D") 
 
 fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
 fixed_group_tags_2 = gmsh.model.add_physical_group(1, right_tags, -1, "Fixed_group")
@@ -47,13 +14,6 @@ fixed_group_tags = fixed_group_tags_1
 
 loaded_side_tags = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
 surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
-
-#EXPLICIT COMMANDS TO GIVE ME QUAD4 INSTEAD OF CST
-gmsh.model.mesh.setRecombine(2, rect)
-gmsh.option.setNumber("Mesh.RecombineAll", 1)
-gmsh.option.setNumber("Mesh.Algorithm", 8)
-gmsh.option.setNumber("Mesh.RecombinationAlgorithm", 1)
-gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 1)
 
 #Grouping ends
 strain_en_list = []
@@ -126,7 +86,7 @@ def build_and_solve_model(mesh_size):
         plate.add_support(nodes_collection[node], "Roller")
     '''
 
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -15000, "x")
     solver_run(plate)
 
     strain_en = plate.strain_energy_calc()
@@ -200,7 +160,7 @@ def build_and_show(mesh_size):
     for node in fixed_nodes_2:
         plate.add_support(nodes_collection[node], "Roller")
     '''
-    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -150000, "x")
+    apply_uniform_edge_load(plate, nodes_collection, loaded_nodes, -15000, "x")
     solver_run(plate)
 
     post_proc = postprocessor(plate, scale = 50, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
@@ -218,6 +178,6 @@ for mesh_size in mesh_size_list:
 print(strain_en_list)
 mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
 
-build_and_show(0.06)
+build_and_show(5)
 
 gmsh.finalize()
