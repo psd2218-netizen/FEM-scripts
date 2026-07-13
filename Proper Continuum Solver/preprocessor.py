@@ -2,7 +2,7 @@ import gmsh
 
 step_stored_folder_name = "01. Models to analyse"
 shape_mesh_val = {"2D": 2, "3D": 3}
-resol = 1e-3
+resol = 1e-6
 
 def mesher_init():
     gmsh.initialize()
