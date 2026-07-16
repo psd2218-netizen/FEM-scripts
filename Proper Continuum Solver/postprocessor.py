@@ -1,5 +1,7 @@
 import matplotlib.pyplot as plt
 from material import material
+from solver import *
+import gmsh
 
 class postprocessor():
     def __init__(self, solved_model, scale, mesh_size):
@@ -127,3 +129,67 @@ def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
 
     plt.show()
             
+def build_solve_plot_model(mesh_size, moc, thk, constrained_group_tags, loaded_side_tags, applied_load, load_dir, BC_constrained, plot_needed, plot_scale):
+
+    model = Solver() 
+
+    gmsh.model.mesh.clear()
+    all_points = gmsh.model.getEntities(0)
+    gmsh.model.mesh.set_size(all_points, mesh_size) #Add the necessary mesh size here
+    
+    gmsh.model.mesh.generate(2)
+    nodes = gmsh.model.mesh.get_nodes()
+    all_elements = gmsh.model.mesh.get_elements(2)
+
+    print("----Mesh Information-----")
+    elementType, elementTags, nodeTags = all_elements
+    print(elementType)
+    
+    #MESHING ENDS
+
+    #Some necessary backpack initialisations
+    nodes_collection = {}
+    node_conn = []
+
+    t = thk
+
+    nodes_index, nodes_loc_flat, _ = nodes
+    nodes_loc = np.reshape(nodes_loc_flat, (-1, 3))
+
+    for i in range(len(nodes_loc)):
+        node_of_interest = nodes_loc[i]
+        n = node_class(nodes_index[i], node_of_interest[0], node_of_interest[1])
+        model.add_node(n)
+        nodes_collection[nodes_index[i]] = n
+
+    _, _, elements_conn_flat = all_elements
+    elements_conn = np.reshape(elements_conn_flat, (-1, 4))
+
+    for i in range(len(elements_conn)):
+        nid1, nid2, nid3, nid4 = elements_conn[i][0], elements_conn[i][1], elements_conn[i][2], elements_conn[i][3]
+        nl, nm, nn, no = nodes_collection[nid1], nodes_collection[nid2], nodes_collection[nid3], nodes_collection[nid4]
+        n = (nl, nm, nn, no, moc, t)
+        node_conn.append(n)
+
+    model.add_elements(node_conn)
+
+    fixed_nodes_1, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, constrained_group_tags)
+    loaded_nodes, _ = gmsh.model.mesh.get_nodes_for_physical_group(1, loaded_side_tags)
+
+    for node in fixed_nodes_1:
+        model.add_support(nodes_collection[node], BC_constrained)
+
+    apply_uniform_edge_load(model, nodes_collection, loaded_nodes, applied_load, load_dir)
+    solver_run(model)
+
+    strain_en = model.strain_energy_calc()
+    max_disp = model.max_displacement_calc()
+    
+    if plot_needed == True:
+        post_proc = postprocessor(model, scale = plot_scale, mesh_size = mesh_size) #Add the deformation scale here under "Scale"
+        post_proc.plot_displ_convergance()
+    
+    else:
+        pass
+
+    return max_disp, strain_en

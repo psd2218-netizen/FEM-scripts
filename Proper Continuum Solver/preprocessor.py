@@ -21,16 +21,16 @@ def model_to_mesh(model_name, shape_type):
     xmin, ymin, zmin, xmax, ymax, zmax = gmsh.model.occ.getBoundingBox(2, surface_tag)
     print(xmin, ymin, zmin, xmax, ymax, zmax)
 
-    left_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymin-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
+    left_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymin-resol, zmin-resol, xmin+resol, ymax+resol, zmax+resol, 1)
     left_tags = [tag for dim, tag in left_edge]
 
-    right_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol,ymin-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
+    right_edge = gmsh.model.getEntitiesInBoundingBox(xmax-resol,ymin-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
     right_tags = [tag for dim, tag in right_edge]
 
-    top_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymin-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
+    top_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymax-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
     top_tags = [tag for dim, tag in top_edge]
 
-    bottom_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymin-resol, zmin-resol, xmax+resol, ymax+resol, zmax+resol, 1)
+    bottom_edge = gmsh.model.getEntitiesInBoundingBox(xmin-resol, ymin-resol, zmin-resol, xmax+resol, ymin+resol, zmax+resol, 1)
     bottom_tags = [tag for dim, tag in bottom_edge]
 
     gmsh.option.setNumber("Mesh.RecombineAll", 1)
