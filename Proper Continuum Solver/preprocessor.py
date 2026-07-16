@@ -34,7 +34,7 @@ def model_to_mesh(model_name, shape_type):
     bottom_tags = [tag for dim, tag in bottom_edge]
 
     gmsh.option.setNumber("Mesh.RecombineAll", 1)
-    gmsh.option.setNumber("Mesh.Algorithm", 8)
+    gmsh.option.setNumber("Mesh.Algorithm", 11)
     gmsh.option.setNumber("Mesh.RecombinationAlgorithm", 1)
     gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 1)
 
