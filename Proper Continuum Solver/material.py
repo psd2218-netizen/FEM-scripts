@@ -1,22 +1,23 @@
 import numpy as np
 
+Material_DB = {"Steel": [2.1*pow(10,11), 250*pow(10,6), 0.3],
+               "Aluminium": [7.8*pow(10, 10), 25*pow(10, 6), 0.3]
+                }
+
 class material():
     def __init__(self, moc):
         self.moc = moc
     
     def Young_mod_val(self):
-        E_moc = {"Random": 8273708750, "Steel": 2.1*pow(10,11) , "Aluminium": 7.8*pow(10, 10) , "Wood": 7*pow(10, 9)}
-        Ee = E_moc[self.moc]
+        Ee = Material_DB[self.moc][0]
         return Ee
     
     def yield_stress(self):
-        ys_moc = {"Steel": 250*pow(10,6) , "Aluminium": 25*pow(10, 6) , "Wood": 20*pow(10, 6)}
-        Ys = ys_moc[self.moc]
+        Ys = Material_DB[self.moc][1]
         return Ys
     
     def poissons_ratio(self):
-        mu_moc = {"Steel": 0.3 , "Aluminium": 0.3 , "Wood": 0.1}
-        mu = mu_moc[self.moc]
+        mu = Material_DB[self.moc][2]
         return mu
     
     def D_matrix(self):

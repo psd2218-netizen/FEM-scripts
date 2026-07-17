@@ -14,18 +14,19 @@ surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 
 fixed_group_tags = fixed_group_tags_1
 loaded_side_tags = loaded_side_tags_1
-moc = "Steel"
-load = -10000000
-load_dir = "y"
-BC_type = "Fixed"
+moc = "Aluminium"
+load = -300000
+load_dir = "x"
+BC_type = "Roller"
 plot_scale = 50
 mesh_size_list = [20, 10, 5, 2.5, 1, 0.5]
 mesh_size_to_plot = mesh_size_list[-1]
+thk = 0.01
 
 for mesh_size in mesh_size_list:
-    displ, strain_en = build_solve_plot_model(mesh_size, moc, 0.1, fixed_group_tags_1, loaded_side_tags, load, load_dir, BC_type, False, plot_scale)
+    displ, strain_en = build_solve_plot_model(mesh_size, moc, thk, fixed_group_tags_1, loaded_side_tags, load, load_dir, BC_type, False, plot_scale)
     displ_list.append(displ)
     strain_en_list.append(strain_en)
 mesh_convergance_plot(mesh_size_list, strain_en_list, displ_list)
-_, _ = build_solve_plot_model(mesh_size_to_plot, moc, 0.1, fixed_group_tags_1, loaded_side_tags, load, load_dir, BC_type, True, plot_scale)
+_, _ = build_solve_plot_model(mesh_size_to_plot, moc, thk, fixed_group_tags_1, loaded_side_tags, load, load_dir, BC_type, True, plot_scale)
 gmsh.finalize()
