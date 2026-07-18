@@ -6,7 +6,7 @@ mesher_init()
 strain_en_list = []
 displ_list = []
 
-part_tag, left_tags, right_tags, top_tags, bottom_tags = model_to_mesh("twin fork with fillet", "2D") 
+part_tag, left_tags, right_tags, top_tags, bottom_tags = model_to_mesh("plate with hole", "2D", "Quad4", False) 
 
 fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
 loaded_side_tags_1 = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
@@ -19,7 +19,7 @@ load = 90000
 load_dir = "y"
 BC_type = "Fixed"
 plot_scale = 50
-mesh_size_list = [20, 10, 5, 2.5, 1, 0.5]
+mesh_size_list = [20, 10, 5, 2.5, 1]
 mesh_size_to_plot = mesh_size_list[-1]
 thk = 0.01
 

@@ -98,6 +98,47 @@ class quad4_element():
         
         return [np.mean(von_mises), abs(np.mean(sigma_1)), abs(np.mean(sigma_2)), abs(np.mean(tau))]
 
+class cst_element():
+    def __init__(self, node_l, node_n, node_m, moc, t):
+        self.l = node_l
+        self.n = node_n
+        self.m = node_m
+        self.t = t
+        self.xl, self.yl, self.xn, self.yn, self.xm, self.ym = self.l.x, self.l.y, self.n.x, self.n.y, self.m.x, self.m.y
+        self.moc = moc
+        self.E = material(self.moc).Young_mod_val()
+        self.mu = material(self.moc).poissons_ratio()
+
+    def stiffness_matrix(self):
+        node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
+        A = abs((np.linalg.det(node_array))/2)
+
+        #B matrix calcs
+        b1 = self.yn - self.ym
+        b2 = self.ym - self.yl
+        b3 = self.yl - self.yn
+        g1 = self.xm - self.xn
+        g2 = self.xl - self.xm
+        g3 = self.xn - self.xl
+        self.B = (1/(2*A))*np.array([(b1, 0, b2, 0, b3, 0), (0, g1, 0, g2, 0, g3), (g1, b1, g2, b2, g3, b3)])
+
+        #D matrix calcs
+        self.D = (self.E/(1-self.mu**2))*(np.array([(1, self.mu, 0), (self.mu, 1, 0), (0, 0, (1-self.mu)*0.5)]))
+
+        self.k = self.t * A * self.B.T @ self.D @ self.B
+        return self.k
+    
+    def von_mises_calc(self, U_global):
+        self.U_global = U_global        
+        u_e = np.zeros(6)
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
+        stress_vector = self.D @ self.B @ u_e
+
+        n1, n2, t = stress_vector
+
+        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+        return von_mises
+
 class Solver():
     def __init__(self):
         self.all_elements = []
