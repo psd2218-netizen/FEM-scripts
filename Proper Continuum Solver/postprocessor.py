@@ -29,25 +29,18 @@ class postprocessor():
                 
                 plot_axis.plot(x_orig, y_orig, color='gray', linestyle='--', linewidth=0.01)
 
-                ux_l, uy_l = self.model.U_global[el.l.dofs[0]], self.model.U_global[el.l.dofs[1]]
-                ux_n, uy_n = self.model.U_global[el.n.dofs[0]], self.model.U_global[el.n.dofs[1]]
-                ux_m, uy_m = self.model.U_global[el.m.dofs[0]], self.model.U_global[el.m.dofs[1]]
-                ux_o, uy_o = self.model.U_global[el.o.dofs[0]], self.model.U_global[el.o.dofs[1]]
+                x_def = []
+                y_def = []
                 
-                x_def = [
-                    el.l.x + ux_l * scale, 
-                    el.n.x + ux_n * scale, 
-                    el.m.x + ux_m * scale, 
-                    el.o.x + ux_o * scale,
-                    el.l.x + ux_l * scale
-                ]
-                y_def = [
-                    el.l.y + uy_l * scale, 
-                    el.n.y + uy_n * scale, 
-                    el.m.y + uy_m * scale, 
-                    el.o.y + uy_o * scale,
-                    el.l.y + uy_l * scale
-                ]
+                for node in el.node_coordinates:
+                    ux = self.model.U_global[node.dofs[0]]
+                    uy = self.model.U_global[node.dofs[1]]
+                    
+                    x_def.append(node.x + ux * scale)
+                    y_def.append(node.y + uy * scale)
+                
+                x_def.append(x_def[0])
+                y_def.append(y_def[0])
                 
                 color_ratio = min(1, recovered_stress[stress_dict_ref]/Ys)
 
@@ -162,13 +155,13 @@ def build_solve_plot_model(mesh_size, moc, thk, constrained_group_tags, loaded_s
         model.add_node(n)
         nodes_collection[nodes_index[i]] = n
 
-    _, _, elements_conn_flat = all_elements
-    elements_conn = np.reshape(elements_conn_flat, (-1, 4))
+    elementType, _, elements_conn_flat = all_elements
+
+    elements_conn = np.reshape(elements_conn_flat, (-1, elementType[0]+1))
 
     for i in range(len(elements_conn)):
-        nid1, nid2, nid3, nid4 = elements_conn[i][0], elements_conn[i][1], elements_conn[i][2], elements_conn[i][3]
-        nl, nm, nn, no = nodes_collection[nid1], nodes_collection[nid2], nodes_collection[nid3], nodes_collection[nid4]
-        n = (nl, nm, nn, no, moc, t)
+        elem_nodes = [nodes_collection[nid] for nid in elements_conn[i]]
+        n = (elem_nodes, moc, t)
         node_conn.append(n)
 
     model.add_elements(node_conn)

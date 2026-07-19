@@ -16,15 +16,20 @@ class node_class():
 
 class quad4_element():
     members = 4
-    def __init__(self, node_l, node_n, node_m, node_o, moc, t):
-        self.l = node_l
-        self.n = node_n
-        self.m = node_m
-        self.o = node_o
-        self.t = t
-        self.x = [self.l.x, self.n.x, self.m.x, self.o.x]
-        self.y = [self.l.y, self.n.y, self.m.y, self.o.y]
+    
+    def __init__(self, node_coordinates, moc, t):
+        self.node_coordinates = node_coordinates
         self.moc = moc
+        self.t = t
+        x_pl = []
+        y_pl = []
+        
+        for node in node_coordinates:
+            x_pl.append(node.x)
+            y_pl.append(node.y)
+        self.x, self.y = x_pl, y_pl
+
+        [self.l, self.m, self.n, self.o] = node_coordinates
 
         #The gaussian points with weights
         p = 1/math.sqrt(3)
@@ -77,7 +82,7 @@ class quad4_element():
     def von_mises_calc_principle_stress_shear_stress_recovery(self, U_global):
         self.U_global = U_global        
         u_e = np.zeros(node_class.dof*quad4_element.members)
-        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5], u_e[6], u_e[7] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]], self.U_global[self.o.dofs[0]], self.U_global[self.o.dofs[1]]
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5], u_e[6], u_e[7] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.o.dofs[0]], self.U_global[self.o.dofs[1]]
         von_mises = []
         sigma_1 = []
         sigma_2 = []
@@ -99,15 +104,22 @@ class quad4_element():
         return [np.mean(von_mises), abs(np.mean(sigma_1)), abs(np.mean(sigma_2)), abs(np.mean(tau))]
 
 class cst_element():
-    def __init__(self, node_l, node_n, node_m, moc, t):
-        self.l = node_l
-        self.n = node_n
-        self.m = node_m
+    def __init__(self, node_coordinates, moc, t):
+        self.node_coordinates = node_coordinates
         self.t = t
-        self.xl, self.yl, self.xn, self.yn, self.xm, self.ym = self.l.x, self.l.y, self.n.x, self.n.y, self.m.x, self.m.y
         self.moc = moc
         self.E = material(self.moc).Young_mod_val()
         self.mu = material(self.moc).poissons_ratio()
+
+        x_pl = []
+        y_pl = []
+        
+        for node in node_coordinates:
+            x_pl.append(node.x)
+            y_pl.append(node.y)
+        self.x, self.y = x_pl, y_pl
+        self.xl, self.yl, self.xn, self.yn, self.xm, self.ym = self.x[0], self.y[0], self.x[1], self.y[1], self.x[2], self.y[2]
+        [self.l, self.m, self.n] = node_coordinates
 
     def stiffness_matrix(self):
         node_array = np.array([(1, self.xl, self.yl), (1, self.xn, self.yn), (1, self.xm, self.ym)])
@@ -128,16 +140,20 @@ class cst_element():
         self.k = self.t * A * self.B.T @ self.D @ self.B
         return self.k
     
-    def von_mises_calc(self, U_global):
+    def von_mises_calc_principle_stress_shear_stress_recovery(self, U_global):
         self.U_global = U_global        
         u_e = np.zeros(6)
-        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]]
+        u_e[0], u_e[1], u_e[2], u_e[3], u_e[4], u_e[5] = self.U_global[self.l.dofs[0]], self.U_global[self.l.dofs[1]], self.U_global[self.m.dofs[0]], self.U_global[self.m.dofs[1]], self.U_global[self.n.dofs[0]], self.U_global[self.n.dofs[1]]
         stress_vector = self.D @ self.B @ u_e
 
-        n1, n2, t = stress_vector
+        [n1, n2, t] = stress_vector
 
-        von_mises = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
-        return von_mises
+        vms = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
+        sigma_1 = 0.5*(n1+n2) + math.sqrt(0.25*(n1-n2)**2 + t**2)
+        sigma_2 = 0.5*(n1+n2) - math.sqrt(0.25*(n1-n2)**2 + t**2)
+        tau = 0.5*(n1-n2)
+        
+        return [vms, abs(sigma_1), abs(sigma_2), abs(tau)]
 
 class Solver():
     def __init__(self):
@@ -156,8 +172,13 @@ class Solver():
         self.U_global = np.zeros((self.num_nodes*node_class.dof))
 
     def add_elements(self, node_conn):
-        for node_l, node_n, node_m, node_o, moc, t in node_conn:
-            el = quad4_element(node_l, node_n, node_m, node_o, moc, t)
+        for node_coordinates, moc, t in node_conn:
+            if len(node_coordinates) == 3:
+                el = cst_element(node_coordinates, moc, t)
+            elif len(node_coordinates) == 4:
+                el = quad4_element(node_coordinates, moc, t)
+            else:
+                pass
             self.all_elements.append(el)
         return self.all_elements
     
@@ -192,14 +213,14 @@ class Solver():
         num_nodes = self.num_nodes
         self.K_system = lil_matrix(((num_nodes*2), (num_nodes*2)))  #Now K_system is a lil_matrix
         for element in self.all_elements:
-            node_l_dofs = element.l.dofs
-            node_n_dofs = element.n.dofs
-            node_m_dofs = element.m.dofs
-            node_o_dofs = element.o.dofs
-            total_dofs = node_l_dofs + node_n_dofs + node_m_dofs + node_o_dofs
+            total_dofs = []
+            for node in element.node_coordinates:
+                dof = node.dofs
+                total_dofs += dof
             element_stiffness = element.stiffness_matrix()
-            for i in range(node_class.dof*quad4_element.members):
-                for j in range(node_class.dof*quad4_element.members):
+            members = len(element.node_coordinates)
+            for i in range(node_class.dof*members):
+                for j in range(node_class.dof*members):
                     self.K_system[total_dofs[i], total_dofs[j]] += element_stiffness[i, j]
         return self.K_system
     
