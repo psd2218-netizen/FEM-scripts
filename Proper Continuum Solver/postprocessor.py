@@ -31,12 +31,16 @@ class postprocessor():
                 current_stress = recovered_stress[stress_dict_ref]
                 Ys = material(el.moc).yield_stress()
                 
+                first_node = el.node_coordinates[0]
+                ux_first = self.model.U_global[first_node.dofs[0]]
+                uy_first = self.model.U_global[first_node.dofs[1]]
+                
                 if current_stress > max_stress:
                     max_stress = current_stress
-                    max_stress_coord = (el.x[0], el.y[0]) 
+                    max_stress_coord = (el.x[0] + ux_first * scale, el.y[0] + uy_first * scale)
                 if current_stress < min_stress:
                     min_stress = current_stress
-                    min_stress_coord = (el.x[0], el.y[0])
+                    min_stress_coord = (el.x[0] + ux_first * scale, el.y[0] + uy_first * scale)
 
                 x_orig = el.x + [el.x[0]]
                 y_orig = el.y + [el.y[0]]
