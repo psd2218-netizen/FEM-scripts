@@ -31,7 +31,6 @@ class postprocessor():
                 current_stress = recovered_stress[stress_dict_ref]
                 Ys = material(el.moc).yield_stress()
                 
-                # Check for max/min stress and store plotting coordinates
                 if current_stress > max_stress:
                     max_stress = current_stress
                     max_stress_coord = (el.x[0], el.y[0]) 
@@ -49,7 +48,6 @@ class postprocessor():
                     ux = self.model.U_global[node.dofs[0]]
                     uy = self.model.U_global[node.dofs[1]]
                     
-                    # Check for max displacement
                     disp_mag = (ux**2 + uy**2)**0.5
                     if disp_mag > max_disp:
                         max_disp = disp_mag
@@ -61,34 +59,30 @@ class postprocessor():
                 x_def.append(x_def[0])
                 y_def.append(y_def[0])
                 
-                color_ratio = min(1, current_stress / Ys)
+                color_ratio = min(1, math.sqrt(current_stress**2) / Ys)
                 if current_stress >= Ys:
                     clr = (0, 1, 0)
                 else:
                     clr = (color_ratio, 0, 1 - color_ratio)
                 plot_axis.fill(x_def, y_def, color=clr, alpha=0.85, edgecolor="black", linewidth=0.001)
 
-            # Draw Annotations anchored to corners to prevent overlapping
             bbox_props = dict(boxstyle="round,pad=0.3", fc="white", ec="black", lw=0.5, alpha=0.9)
-            
-            # Max Stress placed at Top-Right
+
             plot_axis.annotate(f'Max Stress: {max_stress:.2e}', 
                                xy=max_stress_coord, xycoords='data',
-                               xytext=(0.95, 0.95), textcoords='axes fraction', 
+                               xytext=(0.05, 0.05), textcoords='axes fraction', 
                                horizontalalignment='right', verticalalignment='top',
-                               bbox=bbox_props, arrowprops=dict(arrowstyle="->", color='white'))
-            
-            # Min Stress placed at Bottom-Right
+                               bbox=bbox_props, arrowprops=dict(arrowstyle="->", color='black'))
+
             plot_axis.annotate(f'Min Stress: {min_stress:.2e}', 
                                xy=min_stress_coord, xycoords='data',
-                               xytext=(0.95, 0.05), textcoords='axes fraction', 
+                               xytext=(0.05, 0.95), textcoords='axes fraction', 
                                horizontalalignment='right', verticalalignment='bottom',
-                               bbox=bbox_props, arrowprops=dict(arrowstyle="->", color='white'))
-            
-            # Max Disp placed at Top-Left
+                               bbox=bbox_props, arrowprops=dict(arrowstyle="->", color='black'))
+
             plot_axis.annotate(f'Max Disp: {max_disp:.2e}', 
                                xy=max_disp_coord, xycoords='data',
-                               xytext=(0.05, 0.95), textcoords='axes fraction', 
+                               xytext=(0.95, 0.45), textcoords='axes fraction', 
                                horizontalalignment='left', verticalalignment='top',
                                bbox=bbox_props, arrowprops=dict(arrowstyle="->", color='black'))
 
@@ -118,7 +112,7 @@ class postprocessor():
         axt.set_aspect('equal')
         axt.set_xlabel('Global X')
         axt.set_ylabel('Global Y')
-        axt.set_title(f'Shear stress contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axt.set_title(f'Maximum Shear stress contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
         axt.grid(True, linestyle=':')
 
         plt.show()

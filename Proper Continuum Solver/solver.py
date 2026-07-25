@@ -95,13 +95,13 @@ class quad4_element():
             vms = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
             s1 = 0.5*(n1+n2) + math.sqrt(0.25*(n1-n2)**2 + t**2)
             s2 = 0.5*(n1+n2) - math.sqrt(0.25*(n1-n2)**2 + t**2)
-            st = 0.5*(n1-n2)
+            st = 0.5*(s1-s2)
             von_mises.append(vms)
             sigma_1.append(s1)
             sigma_2.append(s2)
             tau.append(st)
         
-        return [np.mean(von_mises), abs(np.mean(sigma_1)), abs(np.mean(sigma_2)), abs(np.mean(tau))]
+        return [max(von_mises), max(sigma_1), max(sigma_2), max(tau)]
 
 class cst_element():
     def __init__(self, node_coordinates, moc, t):
@@ -151,9 +151,9 @@ class cst_element():
         vms = math.sqrt(n1**2 + n2**2 - n1*n2 + 3*t**2)
         sigma_1 = 0.5*(n1+n2) + math.sqrt(0.25*(n1-n2)**2 + t**2)
         sigma_2 = 0.5*(n1+n2) - math.sqrt(0.25*(n1-n2)**2 + t**2)
-        tau = 0.5*(n1-n2)
+        tau = 0.5*(sigma_1-sigma_2)
         
-        return [vms, abs(sigma_1), abs(sigma_2), abs(tau)]
+        return [vms, sigma_1, sigma_2, tau]
 
 class Solver():
     def __init__(self):

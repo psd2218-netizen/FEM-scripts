@@ -10,7 +10,7 @@ FILE_DESCRIPTION(
 
 FILE_NAME(
 /* name */ 'plate with hole.step',
-/* time_stamp */ '2026-07-13T23:05:37+05:30',
+/* time_stamp */ '2026-07-25T12:12:11+05:30',
 /* author */ (''),
 /* organization */ (''),
 /* preprocessor_version */ 'ST-DEVELOPER v20.1',
@@ -24,7 +24,7 @@ DATA;
 #10=MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(#11),#84);
 #11=STYLED_ITEM('',(#100),#43);
 #12=FACE_BOUND('',#16,.T.);
-#13=CIRCLE('',#58,12.5);
+#13=CIRCLE('',#58,5.);
 #14=FACE_OUTER_BOUND('',#15,.T.);
 #15=EDGE_LOOP('',(#35,#36,#37,#38));
 #16=EDGE_LOOP('',(#39));
@@ -86,17 +86,17 @@ POSITIVE_RATIO_MEASURE(7850.),#47);
 #67=DIRECTION('center_axis',(0.,0.,-1.));
 #68=DIRECTION('ref_axis',(1.,0.,0.));
 #69=CARTESIAN_POINT('',(0.,0.,0.));
-#70=CARTESIAN_POINT('Origin',(50.,25.,0.));
-#71=CARTESIAN_POINT('',(0.,50.,0.));
+#70=CARTESIAN_POINT('Origin',(500.,250.,0.));
+#71=CARTESIAN_POINT('',(0.,500.,0.));
 #72=CARTESIAN_POINT('',(0.,0.,0.));
-#73=CARTESIAN_POINT('',(0.,50.,0.));
-#74=CARTESIAN_POINT('',(100.,0.,0.));
+#73=CARTESIAN_POINT('',(0.,500.,0.));
+#74=CARTESIAN_POINT('',(1000.,0.,0.));
 #75=CARTESIAN_POINT('',(0.,0.,0.));
-#76=CARTESIAN_POINT('',(100.,50.,0.));
-#77=CARTESIAN_POINT('',(100.,0.,0.));
-#78=CARTESIAN_POINT('',(100.,50.,0.));
-#79=CARTESIAN_POINT('',(37.5,25.,0.));
-#80=CARTESIAN_POINT('Origin',(50.,25.,0.));
+#76=CARTESIAN_POINT('',(1000.,500.,0.));
+#77=CARTESIAN_POINT('',(1000.,0.,0.));
+#78=CARTESIAN_POINT('',(1000.,500.,0.));
+#79=CARTESIAN_POINT('',(495.,250.,0.));
+#80=CARTESIAN_POINT('Origin',(500.,250.,0.));
 #81=UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(0.01),#85,
 'DISTANCE_ACCURACY_VALUE',
 'Maximum model space distance between geometric entities at asserted c
@@ -141,7 +141,7 @@ SOLID_ANGLE_UNIT()
 #90=PRODUCT_DEFINITION_SHAPE('',$,#93);
 #91=SHAPE_REPRESENTATION('',(#56,#43),#83);
 #92=PRODUCT_DEFINITION_CONTEXT('part definition',#97,'design');
-#93=PRODUCT_DEFINITION('2026-07-13-23-03-38-529','(Unsaved)',#94,#92);
+#93=PRODUCT_DEFINITION('2026-07-25-12-10-16-050','(Unsaved)',#94,#92);
 #94=PRODUCT_DEFINITION_FORMATION('',$,#99);
 #95=PRODUCT_RELATED_PRODUCT_CATEGORY('(Unsaved)','(Unsaved)',(#99));
 #96=APPLICATION_PROTOCOL_DEFINITION('international standard',
@@ -149,7 +149,7 @@ SOLID_ANGLE_UNIT()
 #97=APPLICATION_CONTEXT(
 'Core Data for Automotive Mechanical Design Process');
 #98=PRODUCT_CONTEXT('part definition',#97,'mechanical');
-#99=PRODUCT('2026-07-13-23-03-38-529','(Unsaved)',$,(#98));
+#99=PRODUCT('2026-07-25-12-10-16-050','(Unsaved)',$,(#98));
 #100=PRESENTATION_STYLE_ASSIGNMENT((#101));
 #101=SURFACE_STYLE_USAGE(.BOTH.,#102);
 #102=SURFACE_SIDE_STYLE('',(#103));
