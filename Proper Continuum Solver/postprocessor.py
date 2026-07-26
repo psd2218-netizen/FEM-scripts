@@ -11,6 +11,8 @@ class postprocessor():
 
     def plot_displ_convergance(self):
         fig, ax_iden = plt.subplots(2, 2, figsize=(10, 8))
+        fig.suptitle(f"2D plane stress contours || Mesh size: {self.mesh_size} | Deformation scale: {self.scale}")
+        fig.canvas.manager.set_window_title("Post processor")
         ax = ax_iden[0, 0]
         axp1 = ax_iden[0, 1]
         axp2 = ax_iden[1, 0]
@@ -29,7 +31,12 @@ class postprocessor():
             for el in self.model.all_elements:
                 recovered_stress = el.von_mises_calc_principle_stress_shear_stress_recovery(self.model.U_global)
                 current_stress = recovered_stress[stress_dict_ref]
-                Ys = material(el.moc).yield_stress()
+                Yield_stress = material(el.moc).yield_stress()
+
+                if stress_dict_ref == 3:
+                    Ys = Yield_stress/2
+                else:
+                    Ys = Yield_stress
                 
                 first_node = el.node_coordinates[0]
                 ux_first = self.model.U_global[first_node.dofs[0]]
@@ -98,25 +105,25 @@ class postprocessor():
         ax.set_aspect('equal')
         ax.set_xlabel('Global X')
         ax.set_ylabel('Global Y')
-        ax.set_title(f'Von mises contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        ax.set_title(f'Von mises against Yield strength')
         ax.grid(True, linestyle=':')
 
         axp1.set_aspect('equal')
         axp1.set_xlabel('Global X')
         axp1.set_ylabel('Global Y')
-        axp1.set_title(f'Principle stress 1 contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axp1.set_title(f'Principle stress σ1 against Yield strength (Rankine failure theory)')
         axp1.grid(True, linestyle=':')
 
         axp2.set_aspect('equal')
         axp2.set_xlabel('Global X')
         axp2.set_ylabel('Global Y')
-        axp2.set_title(f'Principle stress 2 contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axp2.set_title(f'Principle stress σ2 against Yield strength (Rankine failure theory)')
         axp2.grid(True, linestyle=':')
 
         axt.set_aspect('equal')
         axt.set_xlabel('Global X')
         axt.set_ylabel('Global Y')
-        axt.set_title(f'Maximum Shear stress contour (Mesh size: {self.mesh_size}) (Scale: {scale}x)')
+        axt.set_title(f'Max Shear stress against Yield strength/2 (Tresca failure theory)')
         axt.grid(True, linestyle=':')
 
         plt.show()
@@ -124,7 +131,8 @@ class postprocessor():
 def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
         
     fig, (ax1, ax2, ax3) = plt.subplots(3, 1, figsize = (10, 8))
-
+    fig.canvas.manager.set_window_title("Mesh convergance study")
+    fig.suptitle(f"Mesh convergance plots || Mesh sizes - {mesh_list}")
     ax1.invert_xaxis()
     ax1.plot(mesh_list, max_displ_list)
 
@@ -145,18 +153,20 @@ def mesh_convergance_plot(mesh_list, strain_energy, max_displ_list):
     ax1.ticklabel_format(useOffset=False, style='plain')
     ax2.ticklabel_format(useOffset=False, style='plain')
     ax3.ticklabel_format(useOffset=False, style='plain')
+
+
     
     ax1.set_xlabel('Mesh Size')
-    ax1.set_ylabel('Max displacement')
-    ax1.set_title(f'Convergance plot (Max Displacement)')
+    ax1.set_ylabel('Displacement (mm)')
+    ax1.set_title(f'Displacement')
     ax1.grid(True, linestyle=':')
     ax2.set_xlabel('Mesh Size')
-    ax2.set_ylabel('Strain Energy')
-    ax2.set_title(f'Convergance plot (Strain energy)')
+    ax2.set_ylabel('Strain Energy (Nmm (10^-3 J))')
+    ax2.set_title(f'Strain energy')
     ax2.grid(True, linestyle=':')
     ax3.set_xlabel('Iteration')
     ax3.set_ylabel("change in strain energy (%)")
-    ax3.set_title(f'Convergance plot (% Strain energy change)')
+    ax3.set_title(f'Rate of change of Strain energy)')
     ax3.grid(True, linestyle=':')
 
     plt.show()

@@ -15,13 +15,13 @@ surface_tags = gmsh.model.add_physical_group(2, part_tag , -1, "mesh_surf")
 fixed_group_tags = fixed_group_tags_1
 loaded_side_tags = loaded_side_tags_1
 moc = "Steel"
-load = 450000000
+load = 40000 #N
 load_dir = "x"
 BC_type = "Fixed"
-plot_scale = 500
+plot_scale = 250
 mesh_size_list = [15, 10, 5, 2.5]
 mesh_size_to_plot = mesh_size_list[-1]
-thk = 0.01
+thk = 1 #mm
 
 for mesh_size in mesh_size_list:
     displ, strain_en = build_solve_plot_model(mesh_size, moc, thk, fixed_group_tags_1, loaded_side_tags, load, load_dir, BC_type, False, plot_scale)

@@ -1,7 +1,9 @@
 import numpy as np
 
-Material_DB = {"Steel": [2.1*pow(10,11), 250*pow(10,6), 0.3],
-               "Aluminium": [7.8*pow(10, 10), 25*pow(10, 6), 0.3]
+#Material_DB = {"Material name", Young's modulus (N/mm2), Yield stress (N/mm2), Poisson's ratio}
+
+Material_DB = {"Steel": [210000, 250, 0.3],
+               "Aluminium": [69000, 279, 0.3]
                 }
 
 class material():
