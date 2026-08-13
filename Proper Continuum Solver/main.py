@@ -6,7 +6,7 @@ mesher_init()
 strain_en_list = []
 displ_list = []
 
-part_tag, left_tags, right_tags, top_tags, bottom_tags = model_to_mesh("Unsaved", "2D", "CST", 1) 
+part_tag, left_tags, right_tags, top_tags, bottom_tags = model_to_mesh("Unsaved", "2D", "Quad4", 1) 
 
 fixed_group_tags_1 = gmsh.model.add_physical_group(1, left_tags, -1, "Fixed_group")
 loaded_side_tags_1 = gmsh.model.addPhysicalGroup(1, right_tags, -1, "Loaded_group")
