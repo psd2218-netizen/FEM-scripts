@@ -433,7 +433,7 @@ frame.add_support(n2, "Fixed")
 frame.add_support(n3, "Fixed")
 frame.add_support(n4, "Fixed")
 
-frame.apply_ptload_ptmoment(n13, "ry", 110000)
+frame.apply_ptload_ptmoment(n13, "x", 110000)
 
 post_proc = postprocessor(frame)
 post_proc.plot_3d()
